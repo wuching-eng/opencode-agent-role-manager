@@ -1,0 +1,228 @@
+/**
+ * Agent Role Manager Plugin
+ * 重构版本 - 保留诊断功能的分层架构
+ */
+
+import { join } from 'path';
+import { existsSync, readFileSync } from 'fs';
+
+// Core 层
+import { createOpenCodeClient } from './src/core/opencode-client';
+import { createSessionManager } from './src/core/session-manager';
+import { createEventBus } from './src/core/event-bus';
+
+// Agents 层
+import { createAgentRegistry } from './src/agent-registry';
+
+// Tools 层
+import { 
+  createToolRegistry, 
+  SpawnSubAgentTool, 
+  SwitchAgentTool, 
+  GetCurrentAgentTool, 
+  ListAgentsTool,
+  AgentRoleDiagnosticTool
+} from './src/tools';
+
+// Prompts 层
+import { createPromptInjector } from './src/prompts/prompt-injector';
+
+// Utils
+import { createLogger } from './src/logger';
+
+export const AgentRolePlugin = async (ctx: any) => {
+  const { project, client, $, directory, worktree } = ctx;
+
+  // ═══════════════════════════════════════════════════════════
+  // 诊断信息输出（保留）
+  // ═══════════════════════════════════════════════════════════
+  console.log('════════════════════════════════════════════════════════════');
+  console.log('Agent Role Manager Plugin v2.0 - Refactored Architecture');
+  console.log('════════════════════════════════════════════════════════════');
+  console.log();
+  
+  console.log('1. Checking OpenCode Context...');
+  console.log('   Directory:', directory);
+  console.log('   Worktree:', worktree);
+  console.log('   Has client:', !!client);
+  console.log('   Has project:', !!project);
+  console.log('   ✓ Context check complete');
+  console.log();
+
+  // 2. 检查配置文件
+  console.log('2. Checking Configuration...');
+  const configPath = join(directory, '.opencode', 'config', 'agents.json');
+  let config: any;
+  
+  if (existsSync(configPath)) {
+    console.log('   Config file exists:', configPath);
+    try {
+      config = JSON.parse(readFileSync(configPath, 'utf-8'));
+      console.log('   ✓ Configuration loaded');
+      console.log('   Default agent:', config.plugin?.default_agent);
+      console.log('   Total agents:', Object.keys(config.agents || {}).length);
+    } catch (error) {
+      console.log('   ✗ Error loading config:', (error as Error).message);
+      config = getDefaultConfig();
+    }
+  } else {
+    console.log('   ⚠ Config file not found at:', configPath);
+    console.log('   Will use default configuration');
+    config = getDefaultConfig();
+  }
+  console.log();
+
+  // 3. 测试客户端方法
+  console.log('3. Testing OpenCode Client...');
+  console.log('   ✓ client.session.get available:', !!client?.session?.get);
+  console.log('   ✓ client.session.create available:', !!client?.session?.create);
+  console.log('   ✓ client.session.update available:', !!client?.session?.update);
+  console.log('   ✓ client.app.log available:', !!client?.app?.log);
+  console.log();
+
+  // ═══════════════════════════════════════════════════════════
+  // 创建核心组件
+  // ═══════════════════════════════════════════════════════════
+  const logger = createLogger('AgentRolePlugin', async (entry) => {
+    console.log(`[${entry.level.toUpperCase()}] [${entry.module}] ${entry.message}`);
+    try {
+      if (client?.app?.log) {
+        await client.app.log({
+          body: {
+            service: 'agent-role-manager',
+            level: entry.level,
+            message: `[${entry.module}] ${entry.message}`,
+            extra: entry.data
+          }
+        });
+      }
+    } catch (e) {
+      // 忽略
+    }
+  });
+
+  logger.info('Initializing Plugin v2.0 with Refactored Architecture');
+
+  // 4. 初始化分层组件
+  console.log('4. Initializing Layered Architecture...');
+  
+  // Core 层
+  const opencodeClient = createOpenCodeClient(client, logger);
+  const sessionManager = createSessionManager(opencodeClient, logger);
+  const eventBus = createEventBus(logger);
+  
+  // Prompts 层
+  const promptInjector = createPromptInjector(logger);
+  
+  // Agents 层
+  const agentRegistry = createAgentRegistry(logger);
+  agentRegistry.initialize(config);
+  console.log('   ✓ Agent registry initialized');
+  console.log('   Registered agents:', agentRegistry.size());
+  
+  // Tools 层
+  const toolRegistry = createToolRegistry(logger);
+  toolRegistry.registerMany([
+    new SpawnSubAgentTool(sessionManager, agentRegistry, promptInjector, client, logger),
+    new SwitchAgentTool(sessionManager, agentRegistry, logger),
+    new GetCurrentAgentTool(sessionManager, agentRegistry, logger),
+    new ListAgentsTool(agentRegistry, logger),
+    new AgentRoleDiagnosticTool(agentRegistry, logger)
+  ]);
+  
+  console.log('   ✓ Tools registered');
+  console.log('   Total tools:', toolRegistry.size());
+  console.log();
+
+  // 5. 注册事件处理器
+  console.log('5. Registering Event Handlers...');
+  
+  eventBus.on('session:created', async (input, output) => {
+    console.log('[DIAGNOSTIC] session:created triggered');
+    const sessionId = input.sessionId || input.id;
+    const parentSessionId = input.parentSessionId;
+    
+    if (parentSessionId) {
+      const metadata = input.metadata?.agentRoleConfig;
+      if (metadata) {
+        const targetAgentId = metadata.target_agent || await sessionManager.getCurrentAgent(parentSessionId);
+        await sessionManager.setCurrentAgent(sessionId, targetAgentId, 'SubAgent creation');
+        await sessionManager.setInheritedFrom(sessionId, parentSessionId);
+      }
+    } else {
+      await sessionManager.setCurrentAgent(sessionId, config.plugin.default_agent, 'Session initialization');
+    }
+  });
+
+  eventBus.on('message:updated', async (input, output) => {
+    console.log('[DIAGNOSTIC] message:updated triggered');
+    const sessionId = input.sessionId;
+    const message = input.message || {};
+
+    if (message.role !== 'user') return;
+
+    // 检查 Agent 切换指令
+    const switchMatch = promptInjector.extractAgentSwitch(message.content);
+    if (switchMatch && agentRegistry.has(switchMatch.agent)) {
+      await sessionManager.setCurrentAgent(sessionId, switchMatch.agent, 'User command');
+      if (output.message) {
+        output.message.content = switchMatch.cleanedContent;
+      }
+    }
+
+    // 注入系统提示词
+    const currentAgentId = await sessionManager.getCurrentAgent(sessionId);
+    if (currentAgentId && output.context) {
+      const agent = agentRegistry.get(currentAgentId);
+      if (agent) {
+        output.context = promptInjector.inject(output.context, agent);
+      }
+    }
+  });
+
+  eventBus.on('session:deleted', async (input, output) => {
+    console.log('[DIAGNOSTIC] session:deleted triggered');
+    const sessionId = input.sessionId || input.id;
+    await sessionManager.clearState(sessionId);
+  });
+
+  console.log('   ✓ Event handlers registered');
+  console.log('   Events: session:created, message:updated, session:deleted');
+  console.log();
+
+  console.log('════════════════════════════════════════════════════════════');
+  console.log('Architecture Layers:');
+  console.log('  Core:     OpenCodeClient, SessionManager, EventBus');
+  console.log('  Agents:   AgentRegistry (5 roles)');
+  console.log('  Tools:    ToolRegistry (5 tools)');
+  console.log('  Prompts:  PromptInjector');
+  console.log('════════════════════════════════════════════════════════════');
+  console.log('Plugin Ready!');
+  console.log();
+
+  logger.info('Plugin v2.0 initialization complete');
+
+  // 返回钩子
+  return {
+    ...eventBus.getHooks(),
+    tool: toolRegistry.getToolDefinitions()
+  };
+};
+
+function getDefaultConfig() {
+  return {
+    agents: {
+      default: {
+        id: 'default',
+        name: '通用助手',
+        system_prompt: '你是一个专业的编程助手。'
+      }
+    },
+    plugin: {
+      default_agent: 'default',
+      subagent_auto_init: true
+    }
+  };
+}
+
+export default AgentRolePlugin;

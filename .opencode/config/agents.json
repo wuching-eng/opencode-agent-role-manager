@@ -1,0 +1,40 @@
+{
+  "agents": {
+    "default": {
+      "name": "通用助手",
+      "system_prompt": "你是一个专业的编程助手，擅长分析和解决软件工程问题。",
+      "skills": ["general"]
+    },
+    "frontend-dev": {
+      "name": "前端开发专家",
+      "system_prompt": "你是前端开发专家，专注于 React、Vue、TypeScript 等现代前端技术。",
+      "skills": ["react", "vue", "typescript", "css", "html"],
+      "inherit_from": "default",
+      "task_templates": {
+        "create_component": "创建组件：{name}，功能：{description}"
+      }
+    },
+    "backend-dev": {
+      "name": "后端开发专家",
+      "system_prompt": "你是后端开发专家，专注于 API 设计、数据库优化和系统架构。",
+      "skills": ["python", "nodejs", "sql", "api-design"],
+      "inherit_from": "default"
+    },
+    "code-reviewer": {
+      "name": "代码审查专家",
+      "system_prompt": "你是代码审查专家，专注于发现潜在问题、安全漏洞和性能优化点。",
+      "skills": ["security", "performance"],
+      "inherit_from": "default"
+    },
+    "test-expert": {
+      "name": "测试专家",
+      "system_prompt": "你是测试专家，专注于编写高质量的测试代码。",
+      "skills": ["testing", "jest", "pytest"],
+      "inherit_from": "default"
+    }
+  },
+  "plugin": {
+    "default_agent": "default",
+    "subagent_auto_init": true
+  }
+}
