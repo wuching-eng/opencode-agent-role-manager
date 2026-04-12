@@ -1,0 +1,104 @@
+{
+  "instanceId": "2e89b1da-e3ec-481b-92ab-7d0e802ab7d8",
+  "workflowId": "website-dev",
+  "status": "running",
+  "nodes": [
+    {
+      "id": "architect",
+      "agent": "default",
+      "action": "analyze",
+      "name": "架构设计",
+      "description": "分析需求并设计系统架构，创建项目结构和初始文件",
+      "timeout": 300
+    },
+    {
+      "id": "frontend",
+      "agent": "frontend-dev",
+      "action": "implement",
+      "name": "前端开发",
+      "description": "创建响应式HTML页面，包含CSS样式",
+      "dependencies": [
+        "architect"
+      ],
+      "parallel": true,
+      "timeout": 600
+    },
+    {
+      "id": "backend",
+      "agent": "backend-dev",
+      "action": "implement",
+      "name": "后端开发",
+      "description": "实现后端API服务",
+      "dependencies": [
+        "architect"
+      ],
+      "parallel": true,
+      "timeout": 600
+    },
+    {
+      "id": "review",
+      "agent": "code-reviewer",
+      "action": "review",
+      "name": "代码审查",
+      "description": "审查前后端代码质量",
+      "dependencies": [
+        "frontend",
+        "backend"
+      ],
+      "timeout": 300
+    },
+    {
+      "id": "test",
+      "agent": "test-expert",
+      "action": "test",
+      "name": "测试验收",
+      "description": "执行全面测试",
+      "dependencies": [
+        "review"
+      ],
+      "timeout": 300
+    }
+  ],
+  "nodeStatuses": [
+    {
+      "nodeId": "architect",
+      "status": "running",
+      "output": null,
+      "error": null,
+      "startedAt": "2026-04-12T13:12:35.077Z",
+      "completedAt": null
+    },
+    {
+      "nodeId": "frontend",
+      "status": "pending",
+      "output": null,
+      "error": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "nodeId": "backend",
+      "status": "pending",
+      "output": null,
+      "error": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "nodeId": "review",
+      "status": "pending",
+      "output": null,
+      "error": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "nodeId": "test",
+      "status": "pending",
+      "output": null,
+      "error": null,
+      "startedAt": null,
+      "completedAt": null
+    }
+  ]
+}

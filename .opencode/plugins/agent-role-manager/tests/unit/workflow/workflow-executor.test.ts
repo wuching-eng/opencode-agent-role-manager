@@ -10,22 +10,10 @@ import { WorkflowPersistence } from '../../../src/workflow/workflow-persistence'
 import { AgentOrchestrator } from '../../../src/workflow/agent-orchestrator';
 import { WorkflowLoader } from '../../../src/workflow/workflow-loader';
 import { Logger } from '../../../src/logger';
-import { WorkflowDefinition, WorkflowState, WorkflowNode } from '../../../src/types';
+import { WorkflowDefinition, WorkflowNode } from '../../../src/types';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import * as os from 'os';
-import * as fsSync from 'fs';
-
-// Mock modules
-vi.mock('../../../src/logger', () => ({
-  Logger: vi.fn().mockImplementation((module: string) => ({
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    module
-  }))
-}));
 
 describe('WorkflowExecutor', () => {
   let logger: Logger;
@@ -41,10 +29,14 @@ describe('WorkflowExecutor', () => {
     tempDir = path.join(os.tmpdir(), `workflow-test-${Date.now()}`);
     await fs.mkdir(tempDir, { recursive: true });
     
-    // Create logger
+    // Create real logger instance with mock methods
     logger = new Logger('test');
+    vi.spyOn(logger, 'debug');
+    vi.spyOn(logger, 'info');
+    vi.spyOn(logger, 'warn');
+    vi.spyOn(logger, 'error');
     
-    // Create engine
+    // Create engine with logger
     engine = new WorkflowEngine(logger);
     
     // Create persistence
@@ -75,7 +67,6 @@ describe('WorkflowExecutor', () => {
       engine,
       persistence,
       mockOrchestrator,
-      mockLoader,
       logger
     );
   });
@@ -83,9 +74,9 @@ describe('WorkflowExecutor', () => {
   afterEach(async () => {
     // Cleanup temp directory
     try {
-      await fs.rmdir(tempDir, { recursive: true });
+      await fs.rm(tempDir, { recursive: true, force: true });
     } catch {}
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('executeWorkflow', () => {
@@ -180,7 +171,7 @@ describe('WorkflowExecutor', () => {
 
       await executor.executeWorkflow(workflow, 'test-instance-3');
 
-      // First two should be spawned
+      // All three nodes should be spawned
       expect(spawnCalls).toContain('node1');
       expect(spawnCalls).toContain('node2');
       expect(spawnCalls).toContain('node3');
@@ -272,7 +263,7 @@ describe('WorkflowExecutor', () => {
       await (executor as any).waitForAgentCompletion('session-123', { aborted: false } as AbortSignal);
 
       expect(mockOrchestrator.getAgentState).toHaveBeenCalledTimes(3);
-    });
+    }, 10000);
 
     it('should throw on agent failure', async () => {
       mockOrchestrator.getAgentState = vi.fn().mockReturnValue({

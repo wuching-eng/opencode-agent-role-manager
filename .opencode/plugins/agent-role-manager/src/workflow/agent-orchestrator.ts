@@ -53,17 +53,27 @@ export class AgentOrchestrator {
 
       this.agents.set(sessionId, agentState);
 
-      // Send task prompt
+      // Send task prompt - use detailed task description if available
+      const taskDescription = (node as any).task?.description || `执行任务: ${node.id}`;
+      const fullPrompt = `${taskDescription}
+
+重要提示:
+1. 请完成上述任务
+2. 如果有文件生成，请保存到当前工作目录
+3. 任务完成后，系统会自动检测完成状态
+4. 如果遇到困难，请记录错误信息`;
+
       await this.client.session.prompt({
         path: { id: sessionId },
         body: {
+          noReply: false, // Wait for response
           parts: [{
-            text: `Execute task for agent ${node.agent}. Context: ${JSON.stringify(context)}`
+            text: fullPrompt
           }]
         }
       });
 
-      this.logger.info(`Agent spawned successfully: ${sessionId}`, { sessionId, nodeId: node.id });
+      this.logger.info(`Task prompt sent to agent`, { sessionId, nodeId: node.id, taskLength: taskDescription.length });
 
       return sessionId;
     } catch (error) {
