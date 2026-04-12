@@ -9,7 +9,7 @@
       "agent": "default",
       "action": "analyze",
       "name": "架构设计",
-      "description": "分析需求并设计系统架构",
+      "description": "分析需求并设计系统架构，创建项目结构和初始文件",
       "timeout": 300
     },
     {
@@ -17,7 +17,8 @@
       "agent": "frontend-dev",
       "action": "implement",
       "name": "前端开发",
-      "description": "实现前端页面和交互",
+      "description": "创建响应式HTML页面，包含CSS样式",
+      "dependencies": ["architect"],
       "parallel": true,
       "timeout": 600
     },
@@ -26,7 +27,8 @@
       "agent": "backend-dev",
       "action": "implement",
       "name": "后端开发",
-      "description": "实现后端 API 和服务",
+      "description": "实现后端API服务",
+      "dependencies": ["architect"],
       "parallel": true,
       "timeout": 600
     },
@@ -36,6 +38,7 @@
       "action": "review",
       "name": "代码审查",
       "description": "审查前后端代码质量",
+      "dependencies": ["frontend", "backend"],
       "timeout": 300
     },
     {
@@ -44,22 +47,8 @@
       "action": "test",
       "name": "测试验收",
       "description": "执行全面测试",
+      "dependencies": ["review"],
       "timeout": 300
-    }
-  ],
-  "edges": [
-    { "from": "architect", "to": ["frontend", "backend"] },
-    { "from": "frontend", "to": "review" },
-    { "from": "backend", "to": "review" },
-    { "from": "review", "to": "test" }
-  ],
-  "loops": [
-    {
-      "node_id": "test",
-      "condition": "output.passed !== true",
-      "target": "frontend",
-      "max_iterations": 3,
-      "cooldown": 60
     }
   ],
   "config": {
