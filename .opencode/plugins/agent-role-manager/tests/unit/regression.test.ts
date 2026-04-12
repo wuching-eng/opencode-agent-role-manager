@@ -266,3 +266,52 @@ describe('Regression Tests - Architecture Integrity', () => {
     });
   });
 });
+
+describe('Workflow Regression Tests', () => {
+  const srcDir = join(__dirname, '../../src');
+
+  it('should have all workflow files', () => {
+    const requiredFiles = [
+      'workflow/index.ts',
+      'workflow/types.ts',
+      'workflow/workflow-engine.ts',
+      'workflow/workflow-loader.ts',
+      'workflow/workflow-persistence.ts',
+      'workflow/workflow-visualizer.ts',
+      'workflow/agent-orchestrator.ts'
+    ];
+
+    for (const file of requiredFiles) {
+      expect(existsSync(join(srcDir, file))).toBe(true);
+    }
+  });
+
+  it('should have all workflow tools', () => {
+    const requiredTools = [
+      'tools/implementations/list-workflows.tool.ts',
+      'tools/implementations/run-workflow.tool.ts',
+      'tools/implementations/pause-workflow.tool.ts',
+      'tools/implementations/resume-workflow.tool.ts',
+      'tools/implementations/get-workflow-status.tool.ts',
+      'tools/implementations/visualize-workflow.tool.ts',
+      'tools/implementations/interrupt-agent.tool.ts',
+      'tools/implementations/resume-agent.tool.ts'
+    ];
+
+    for (const file of requiredTools) {
+      expect(existsSync(join(srcDir, file))).toBe(true);
+    }
+  });
+
+  it('should not have workflow type conflicts', () => {
+    // Check that types are only defined in workflow/types.ts
+    // Not duplicated in src/types.ts
+    const rootTypesPath = join(srcDir, 'types.ts');
+    if (existsSync(rootTypesPath)) {
+      const content = readFileSync(rootTypesPath, 'utf-8');
+      // Should not define WorkflowDefinition, WorkflowNode, etc.
+      expect(content).not.toContain('export interface WorkflowDefinition');
+      expect(content).not.toContain('export interface WorkflowNode');
+    }
+  });
+});

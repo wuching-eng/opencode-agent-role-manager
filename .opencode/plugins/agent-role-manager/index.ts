@@ -24,11 +24,30 @@ import {
   AgentRoleDiagnosticTool
 } from './src/tools';
 
+// Workflow Tools
+import { ListWorkflowsTool } from './src/tools/implementations/list-workflows.tool';
+import { RunWorkflowTool } from './src/tools/implementations/run-workflow.tool';
+import { PauseWorkflowTool } from './src/tools/implementations/pause-workflow.tool';
+import { ResumeWorkflowTool } from './src/tools/implementations/resume-workflow.tool';
+import { GetWorkflowStatusTool } from './src/tools/implementations/get-workflow-status.tool';
+import { VisualizeWorkflowTool } from './src/tools/implementations/visualize-workflow.tool';
+import { InterruptAgentTool } from './src/tools/implementations/interrupt-agent.tool';
+import { ResumeAgentTool } from './src/tools/implementations/resume-agent.tool';
+
 // Prompts 层
 import { createPromptInjector } from './src/prompts/prompt-injector';
 
 // Utils
 import { createLogger } from './src/logger';
+
+// Workflow Layer
+import {
+  createWorkflowLoader,
+  createWorkflowPersistence,
+  createWorkflowVisualizer,
+  createAgentOrchestrator,
+  WorkflowEngine
+} from './src/workflow';
 
 export const AgentRolePlugin = async (ctx: any) => {
   const { project, client, $, directory, worktree } = ctx;
@@ -120,18 +139,39 @@ export const AgentRolePlugin = async (ctx: any) => {
   console.log('   ✓ Agent registry initialized');
   console.log('   Registered agents:', agentRegistry.size());
   
+  // Workflow 层
+  console.log('4b. Initializing Workflow Layer...');
+  const workflowLoader = createWorkflowLoader(logger, join(directory, '.opencode', 'workflows'));
+  const workflowPersistence = createWorkflowPersistence(logger, join(directory, '.opencode', 'workflow-state'));
+  const workflowVisualizer = createWorkflowVisualizer();
+  const workflowEngine = new WorkflowEngine(logger);
+  const agentOrchestrator = createAgentOrchestrator(client, logger);
+  console.log('   ✓ Workflow layer initialized');
+  console.log('   Components: WorkflowEngine, WorkflowLoader, WorkflowPersistence, WorkflowVisualizer, AgentOrchestrator');
+  console.log();
+
   // Tools 层
   const toolRegistry = createToolRegistry(logger);
   toolRegistry.registerMany([
+    // Original tools
     new SpawnSubAgentTool(sessionManager, agentRegistry, promptInjector, client, logger),
     new SwitchAgentTool(sessionManager, agentRegistry, logger),
     new GetCurrentAgentTool(sessionManager, agentRegistry, logger),
     new ListAgentsTool(agentRegistry, logger),
-    new AgentRoleDiagnosticTool(agentRegistry, logger)
+    new AgentRoleDiagnosticTool(agentRegistry, logger),
+    // Workflow tools
+    new ListWorkflowsTool(workflowLoader, logger),
+    new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, logger),
+    new PauseWorkflowTool(workflowPersistence, logger),
+    new ResumeWorkflowTool(workflowPersistence, logger),
+    new GetWorkflowStatusTool(workflowPersistence, logger),
+    new VisualizeWorkflowTool(workflowLoader, workflowVisualizer, logger),
+    new InterruptAgentTool(agentOrchestrator, logger),
+    new ResumeAgentTool(agentOrchestrator, logger)
   ]);
   
   console.log('   ✓ Tools registered');
-  console.log('   Total tools:', toolRegistry.size());
+  console.log('   Total tools:', toolRegistry.size(), '(5 original + 8 workflow)');
   console.log();
 
   // 5. 注册事件处理器
@@ -192,10 +232,11 @@ export const AgentRolePlugin = async (ctx: any) => {
 
   console.log('════════════════════════════════════════════════════════════');
   console.log('Architecture Layers:');
-  console.log('  Core:     OpenCodeClient, SessionManager, EventBus');
-  console.log('  Agents:   AgentRegistry (5 roles)');
-  console.log('  Tools:    ToolRegistry (5 tools)');
-  console.log('  Prompts:  PromptInjector');
+  console.log('  Core:      OpenCodeClient, SessionManager, EventBus');
+  console.log('  Agents:    AgentRegistry (5 roles)');
+  console.log('  Tools:     ToolRegistry (13 tools)');
+  console.log('  Prompts:   PromptInjector');
+  console.log('  Workflow:  WorkflowEngine, WorkflowLoader, Persistence, Visualizer, Orchestrator');
   console.log('════════════════════════════════════════════════════════════');
   console.log('Plugin Ready!');
   console.log();

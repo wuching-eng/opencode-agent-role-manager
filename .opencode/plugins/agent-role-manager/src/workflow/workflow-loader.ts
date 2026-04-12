@@ -132,8 +132,12 @@ export class WorkflowLoader {
           throw new Error(`Edge references non-existent node: ${edge.from}`);
         }
         
-        if (!nodeIds.has(edge.to)) {
-          throw new Error(`Edge references non-existent node: ${edge.to}`);
+        // Handle both single target and array of targets
+        const targets = Array.isArray(edge.to) ? edge.to : [edge.to];
+        for (const target of targets) {
+          if (!nodeIds.has(target)) {
+            throw new Error(`Edge references non-existent node: ${target}`);
+          }
         }
       }
     }

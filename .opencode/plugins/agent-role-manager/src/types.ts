@@ -98,6 +98,7 @@ export interface PluginContext {
 export interface WorkflowNode {
   id: string;
   agent: string;
+  action: string;
   dependencies?: string[];
   input?: Record<string, any>;
   output?: string;
@@ -105,6 +106,10 @@ export interface WorkflowNode {
 
 // 工作流定义
 export interface WorkflowDefinition {
+  id: string;
+  name: string;
+  description?: string;
+  version?: string;
   nodes: WorkflowNode[];
 }
 
@@ -121,11 +126,15 @@ export interface NodeStatus {
 }
 
 // 工作流状态
-export type WorkflowStatus = 'pending' | 'running' | 'completed' | 'failed';
+export type WorkflowStatus = 'pending' | 'running' | 'paused' | 'completed' | 'failed';
 
 export interface WorkflowState {
   instanceId: string;
+  workflowId: string;
   status: WorkflowStatus;
   nodes: WorkflowNode[];
   nodeStatuses: NodeStatus[];
+  context?: Record<string, any>;
+  startedAt?: string;
+  completedAt?: string;
 }

@@ -169,6 +169,7 @@ export class WorkflowEngine {
 
     const state: WorkflowState = {
       instanceId,
+      workflowId: workflow.id,
       status: 'pending' as WorkflowStatus,
       nodes: workflow.nodes,
       nodeStatuses
