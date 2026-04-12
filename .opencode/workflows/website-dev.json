@@ -1,0 +1,72 @@
+{
+  "id": "website-dev",
+  "name": "企业网站开发工作流",
+  "description": "完整的企业网站开发流程，包括架构设计、并行开发、代码审查和测试",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "architect",
+      "agent": "default",
+      "action": "analyze",
+      "name": "架构设计",
+      "description": "分析需求并设计系统架构",
+      "timeout": 300
+    },
+    {
+      "id": "frontend",
+      "agent": "frontend-dev",
+      "action": "implement",
+      "name": "前端开发",
+      "description": "实现前端页面和交互",
+      "parallel": true,
+      "timeout": 600
+    },
+    {
+      "id": "backend",
+      "agent": "backend-dev",
+      "action": "implement",
+      "name": "后端开发",
+      "description": "实现后端 API 和服务",
+      "parallel": true,
+      "timeout": 600
+    },
+    {
+      "id": "review",
+      "agent": "code-reviewer",
+      "action": "review",
+      "name": "代码审查",
+      "description": "审查前后端代码质量",
+      "timeout": 300
+    },
+    {
+      "id": "test",
+      "agent": "test-expert",
+      "action": "test",
+      "name": "测试验收",
+      "description": "执行全面测试",
+      "timeout": 300
+    }
+  ],
+  "edges": [
+    { "from": "architect", "to": ["frontend", "backend"] },
+    { "from": "frontend", "to": "review" },
+    { "from": "backend", "to": "review" },
+    { "from": "review", "to": "test" }
+  ],
+  "loops": [
+    {
+      "node_id": "test",
+      "condition": "output.passed !== true",
+      "target": "frontend",
+      "max_iterations": 3,
+      "cooldown": 60
+    }
+  ],
+  "config": {
+    "default_timeout": 300,
+    "max_parallel": 4,
+    "persistence_enabled": true,
+    "auto_resume": true,
+    "on_error": "stop"
+  }
+}
