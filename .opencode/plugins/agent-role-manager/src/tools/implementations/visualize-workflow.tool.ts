@@ -26,13 +26,23 @@ export class VisualizeWorkflowTool extends BaseTool {
   }
 
   async execute(args: any, context: ToolContext): Promise<string> {
+    // 支持多种参数命名方式
+    const workflowId = args.workflow_id || args.workflowId || args.id;
+    const format = args.format || 'text';
+    
+    this.logger.debug('Visualize workflow called', { workflowId, format, args });
+    
+    if (!workflowId) {
+      return '错误: 请提供 workflow_id 参数\n用法: visualize_workflow(workflow_id="website-dev", format="text")';
+    }
+    
     try {
-      const workflow = this.workflowLoader.load(args.workflow_id);
+      const workflow = this.workflowLoader.load(workflowId);
       if (!workflow) {
-        return `错误: 找不到工作流 "${args.workflow_id}"`;
+        return `错误: 找不到工作流 "${workflowId}"`;
       }
 
-      if (args.format === 'mermaid') {
+      if (format === 'mermaid') {
         return this.workflowVisualizer.toMermaid(workflow);
       } else {
         return this.workflowVisualizer.toText(workflow);
