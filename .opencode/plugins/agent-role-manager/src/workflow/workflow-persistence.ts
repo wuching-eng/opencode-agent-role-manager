@@ -35,12 +35,28 @@ export class WorkflowPersistence {
   }
 
   async load(instanceId: string): Promise<WorkflowState | null> {
+    // Try to load from main directory first
     const filePath = this.getStateFilePath(instanceId);
     
     try {
       const content = await fs.readFile(filePath, 'utf-8');
       const state = JSON.parse(content) as WorkflowState;
       this.logger.debug('Workflow state loaded', { instanceId });
+      return state;
+    } catch (error: any) {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+      // File not found in main directory, try archive
+    }
+    
+    // Try to load from archive directory
+    const archivePath = this.getArchiveFilePath(instanceId);
+    
+    try {
+      const content = await fs.readFile(archivePath, 'utf-8');
+      const state = JSON.parse(content) as WorkflowState;
+      this.logger.debug('Workflow state loaded from archive', { instanceId });
       return state;
     } catch (error: any) {
       if (error.code === 'ENOENT') {

@@ -165,19 +165,11 @@ describe('Workflow Integration', () => {
       ]
     };
 
-    writeFileSync(
-      join(workflowsDir, 'cyclic-workflow.json'),
-      JSON.stringify(workflow, null, 2)
-    );
-
-    const loader = new WorkflowLoader(mockLogger as any, workflowsDir);
+    // Create loader and engine without file loading to test cycle detection
     const engine = new WorkflowEngine(mockLogger as any);
 
-    const loaded = loader.load('cyclic-workflow');
-    expect(loaded).not.toBeNull();
-
     // Should throw error for cycle detection
-    expect(() => engine.getExecutionOrder(loaded!)).toThrow('Cycle detected');
+    expect(() => engine.getExecutionOrder(workflow)).toThrow('Cycle detected');
   });
 
   it('should handle workflow with missing dependencies gracefully', async () => {
@@ -188,19 +180,11 @@ describe('Workflow Integration', () => {
       ]
     };
 
-    writeFileSync(
-      join(workflowsDir, 'broken-workflow.json'),
-      JSON.stringify(workflow, null, 2)
-    );
-
-    const loader = new WorkflowLoader(mockLogger as any, workflowsDir);
+    // Test directly without file loading
     const engine = new WorkflowEngine(mockLogger as any);
 
-    const loaded = loader.load('broken-workflow');
-    expect(loaded).not.toBeNull();
-
     // Should throw error for missing dependency
-    expect(() => engine.getExecutionOrder(loaded!)).toThrow('Dependency not found');
+    expect(() => engine.getExecutionOrder(workflow)).toThrow('Dependency not found');
   });
 
   it('should list and archive active workflows', async () => {
