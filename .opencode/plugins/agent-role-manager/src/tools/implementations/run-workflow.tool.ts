@@ -9,6 +9,7 @@ import type { WorkflowLoader } from '../../workflow/workflow-loader';
 import type { WorkflowEngine } from '../../workflow/workflow-engine';
 import type { AgentOrchestrator } from '../../workflow/agent-orchestrator';
 import type { WorkflowPersistence } from '../../workflow/workflow-persistence';
+import type { WorkflowExecutor } from '../../workflow/workflow-executor';
 import type { Logger } from '../../logger';
 import { randomUUID } from 'crypto';
 
@@ -26,6 +27,7 @@ export class RunWorkflowTool extends BaseTool {
     private workflowEngine: WorkflowEngine,
     private agentOrchestrator: AgentOrchestrator,
     private workflowPersistence: WorkflowPersistence,
+    private workflowExecutor: WorkflowExecutor,
     private logger: Logger
   ) {
     super();
@@ -58,10 +60,17 @@ export class RunWorkflowTool extends BaseTool {
         state.status = 'running';
         await this.workflowPersistence.save(state);
         
+        // 恢复执行
+        this.workflowExecutor.executeWorkflow(workflow, instanceId, ctx).catch(error => {
+          this.logger.error('Workflow resumed but failed', { instanceId, error: (error as Error).message });
+        });
+        
         this.logger.info('Workflow resumed', { instanceId });
         return `工作流已恢复\n实例 ID: ${instanceId}\n工作流: ${workflow.name || workflow.id}\n当前状态: ${state.status}`;
       } else {
         const newInstanceId = randomUUID();
+        
+        // 初始化状态
         state = this.workflowEngine.initializeState(workflow, newInstanceId);
         if (ctx && Object.keys(ctx).length > 0) {
           (state as any).context = ctx;
@@ -69,6 +78,11 @@ export class RunWorkflowTool extends BaseTool {
         state.status = 'running';
         
         await this.workflowPersistence.save(state);
+        
+        // 启动执行（异步）
+        this.workflowExecutor.executeWorkflow(workflow, newInstanceId, ctx).catch(error => {
+          this.logger.error('Workflow execution failed', { instanceId: newInstanceId, error: (error as Error).message });
+        });
         
         this.logger.info('Workflow started', { instanceId: newInstanceId, workflowId: workflow.id });
         

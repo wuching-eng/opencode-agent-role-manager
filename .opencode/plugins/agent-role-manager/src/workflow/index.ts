@@ -51,9 +51,11 @@ export { WorkflowLoader } from './workflow-loader';
 export { WorkflowPersistence } from './workflow-persistence';
 export { WorkflowVisualizer } from './workflow-visualizer';
 export { AgentOrchestrator, type AgentState } from './agent-orchestrator';
+export { WorkflowExecutor } from './workflow-executor';
 
 // Factory functions
 export { createWorkflowLoader } from './workflow-loader';
 export { createWorkflowPersistence } from './workflow-persistence';
 export { createWorkflowVisualizer } from './workflow-visualizer';
 export { createAgentOrchestrator } from './agent-orchestrator';
+export { createWorkflowExecutor } from './workflow-executor';

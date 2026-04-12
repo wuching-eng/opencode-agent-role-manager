@@ -46,6 +46,7 @@ import {
   createWorkflowPersistence,
   createWorkflowVisualizer,
   createAgentOrchestrator,
+  createWorkflowExecutor,
   WorkflowEngine
 } from './src/workflow';
 
@@ -146,8 +147,9 @@ export const AgentRolePlugin = async (ctx: any) => {
   const workflowVisualizer = createWorkflowVisualizer();
   const workflowEngine = new WorkflowEngine(logger);
   const agentOrchestrator = createAgentOrchestrator(client, logger);
+  const workflowExecutor = createWorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger);
   console.log('   ✓ Workflow layer initialized');
-  console.log('   Components: WorkflowEngine, WorkflowLoader, WorkflowPersistence, WorkflowVisualizer, AgentOrchestrator');
+  console.log('   Components: WorkflowEngine, WorkflowLoader, WorkflowPersistence, WorkflowVisualizer, AgentOrchestrator, WorkflowExecutor');
   console.log();
 
   // Tools 层
@@ -161,7 +163,7 @@ export const AgentRolePlugin = async (ctx: any) => {
     new AgentRoleDiagnosticTool(agentRegistry, logger),
     // Workflow tools
     new ListWorkflowsTool(workflowLoader, logger),
-    new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, logger),
+    new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, workflowExecutor, logger),
     new PauseWorkflowTool(workflowPersistence, logger),
     new ResumeWorkflowTool(workflowPersistence, logger),
     new GetWorkflowStatusTool(workflowPersistence, logger),
@@ -236,7 +238,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   console.log('  Agents:    AgentRegistry (5 roles)');
   console.log('  Tools:     ToolRegistry (13 tools)');
   console.log('  Prompts:   PromptInjector');
-  console.log('  Workflow:  WorkflowEngine, WorkflowLoader, Persistence, Visualizer, Orchestrator');
+  console.log('  Workflow:  WorkflowEngine, WorkflowLoader, Persistence, Visualizer, Orchestrator, Executor');
   console.log('════════════════════════════════════════════════════════════');
   console.log('Plugin Ready!');
   console.log();
