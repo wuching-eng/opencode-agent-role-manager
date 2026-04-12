@@ -91,3 +91,41 @@ export interface PluginContext {
   worktree: string;
   log: (level: LogLevel, module: string, message: string, data?: any) => void;
 }
+
+// ===================== Workflow Types =====================
+
+// 工作流节点
+export interface WorkflowNode {
+  id: string;
+  agent: string;
+  dependencies?: string[];
+  input?: Record<string, any>;
+  output?: string;
+}
+
+// 工作流定义
+export interface WorkflowDefinition {
+  nodes: WorkflowNode[];
+}
+
+// 节点状态
+export type NodeStatusType = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
+
+export interface NodeStatus {
+  nodeId: string;
+  status: NodeStatusType;
+  output: any;
+  error: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+// 工作流状态
+export type WorkflowStatus = 'pending' | 'running' | 'completed' | 'failed';
+
+export interface WorkflowState {
+  instanceId: string;
+  status: WorkflowStatus;
+  nodes: WorkflowNode[];
+  nodeStatuses: NodeStatus[];
+}
