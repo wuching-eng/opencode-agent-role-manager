@@ -1,0 +1,10 @@
+# OpenCode runtime files
+.opencode/workflow-state/
+test.txt
+
+# Dependencies
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
