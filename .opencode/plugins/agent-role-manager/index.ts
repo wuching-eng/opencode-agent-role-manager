@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'fs';
 import { createOpenCodeClient } from './src/core/opencode-client';
 import { createSessionManager } from './src/core/session-manager';
 import { createEventBus } from './src/core/event-bus';
+import { createSessionMonitor } from './src/core/session-monitor';
 
 // Agents 层
 import { createAgentRegistry } from './src/agent-registry';
@@ -33,6 +34,7 @@ import { GetWorkflowStatusTool } from './src/tools/implementations/get-workflow-
 import { VisualizeWorkflowTool } from './src/tools/implementations/visualize-workflow.tool';
 import { InterruptAgentTool } from './src/tools/implementations/interrupt-agent.tool';
 import { ResumeAgentTool } from './src/tools/implementations/resume-agent.tool';
+import { ListActiveSessionsTool } from './src/tools/implementations/list-active-sessions.tool';
 
 // Prompts 层
 import { createPromptInjector } from './src/prompts/prompt-injector';
@@ -130,6 +132,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   const opencodeClient = createOpenCodeClient(client, logger);
   const sessionManager = createSessionManager(opencodeClient, logger);
   const eventBus = createEventBus(logger);
+  const sessionMonitor = createSessionMonitor(logger);
   
   // Prompts 层
   const promptInjector = createPromptInjector(logger);
@@ -169,7 +172,8 @@ export const AgentRolePlugin = async (ctx: any) => {
     new GetWorkflowStatusTool(workflowPersistence, logger),
     new VisualizeWorkflowTool(workflowLoader, workflowVisualizer, logger),
     new InterruptAgentTool(agentOrchestrator, logger),
-    new ResumeAgentTool(agentOrchestrator, logger)
+    new ResumeAgentTool(agentOrchestrator, logger),
+    new ListActiveSessionsTool(sessionMonitor, agentOrchestrator, logger)
   ]);
   
   console.log('   ✓ Tools registered');
@@ -183,7 +187,9 @@ export const AgentRolePlugin = async (ctx: any) => {
     console.log('[DIAGNOSTIC] session:created triggered');
     const sessionId = input.sessionId || input.id;
     const parentSessionId = input.parentSessionId;
-    
+
+    sessionMonitor.recordSessionCreated(sessionId, { parentSessionId, metadata: input.metadata });
+
     if (parentSessionId) {
       const metadata = input.metadata?.agentRoleConfig;
       if (metadata) {
@@ -200,6 +206,10 @@ export const AgentRolePlugin = async (ctx: any) => {
     console.log('[DIAGNOSTIC] message:updated triggered');
     const sessionId = input.sessionId;
     const message = input.message || {};
+
+    if (message.content) {
+      sessionMonitor.recordMessage(sessionId, message.role || 'user', message.content);
+    }
 
     if (message.role !== 'user') return;
 
@@ -225,18 +235,32 @@ export const AgentRolePlugin = async (ctx: any) => {
   eventBus.on('session:deleted', async (input, output) => {
     console.log('[DIAGNOSTIC] session:deleted triggered');
     const sessionId = input.sessionId || input.id;
+    sessionMonitor.recordSessionDeleted(sessionId);
     await sessionManager.clearState(sessionId);
   });
 
+  eventBus.on('tool:execute:before', async (input, output) => {
+    const sessionId = input.sessionId || input.id || 'unknown';
+    const toolName = input.toolName || input.name || 'unknown';
+    sessionMonitor.recordToolCallStart(sessionId, toolName, input.args || input.parameters || {});
+  });
+
+  eventBus.on('tool:execute:after', async (input, output) => {
+    const sessionId = input.sessionId || input.id || 'unknown';
+    const toolName = input.toolName || input.name || 'unknown';
+    const startTime = input.startTime || Date.now() - 100;
+    sessionMonitor.recordToolCallEnd(sessionId, toolName, output, Date.now() - startTime);
+  });
+
   console.log('   ✓ Event handlers registered');
-  console.log('   Events: session:created, message:updated, session:deleted');
+  console.log('   Events: session:created, message:updated, session:deleted, tool:execute:before, tool:execute:after');
   console.log();
 
   console.log('════════════════════════════════════════════════════════════');
   console.log('Architecture Layers:');
-  console.log('  Core:      OpenCodeClient, SessionManager, EventBus');
+  console.log('  Core:      OpenCodeClient, SessionManager, EventBus, SessionMonitor');
   console.log('  Agents:    AgentRegistry (5 roles)');
-  console.log('  Tools:     ToolRegistry (13 tools)');
+  console.log('  Tools:     ToolRegistry (14 tools)');
   console.log('  Prompts:   PromptInjector');
   console.log('  Workflow:  WorkflowEngine, WorkflowLoader, Persistence, Visualizer, Orchestrator, Executor');
   console.log('════════════════════════════════════════════════════════════');
