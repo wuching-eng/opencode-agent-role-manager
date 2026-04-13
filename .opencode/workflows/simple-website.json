@@ -1,0 +1,15 @@
+{
+  "id": "simple-website",
+  "name": "简单网站生成",
+  "description": "使用frontend-dev直接生成静态网页",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "create-homepage",
+      "agent": "frontend-dev",
+      "action": "create",
+      "name": "创建首页",
+      "description": "创建一个简单的企业网站首页HTML文件，包括：1. 标题'欢迎访问' 2. 导航栏 3. 介绍 section 4. 联系方式 footer。保存到 /home/wuching/project/test/example/index.html"
+    }
+  ]
+}

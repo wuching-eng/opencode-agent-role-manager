@@ -182,6 +182,7 @@ export class WorkflowExecutor {
 
     try {
       // 启动Agent执行任务
+      // 重要：session.prompt() 是阻塞调用，返回时 Agent 已经完成响应
       const sessionId = await this.agentOrchestrator.spawnAgent(
         {
           ...node,
@@ -192,15 +193,12 @@ export class WorkflowExecutor {
         workflowContext
       );
 
-      this.logger.info('Agent spawned for node', { 
+      this.logger.info('Agent task completed for node', { 
         instanceId: state.instanceId, 
         nodeId, 
         sessionId,
         agent: node.agent
       });
-
-      // 同步等待Agent完成（带超时）
-      await this.waitForAgentCompletion(sessionId, nodeId, 300000); // 5分钟超时
 
       // 更新节点状态为完成
       nodeStatus.status = 'completed' as any;
@@ -229,70 +227,6 @@ export class WorkflowExecutor {
       await this.workflowPersistence.save(state);
       
       throw error;
-    }
-  }
-
-  /**
-   * 等待Agent完成（同步等待，带超时）
-   * 
-   * 策略：轮询检查Agent状态，直到完成或超时
-   * 
-   * TODO: 未来可以改为事件驱动模式以提高效率
-   */
-  private async waitForAgentCompletion(
-    sessionId: string, 
-    nodeId: string,
-    timeout: number = 300000
-  ): Promise<void> {
-    const startTime = Date.now();
-    const checkInterval = 2000; // 2秒检查一次
-    
-    this.logger.info('Waiting for agent completion', { sessionId, nodeId, timeout });
-
-    while (true) {
-      const agentState = this.agentOrchestrator.getAgentState(sessionId);
-      
-      if (!agentState) {
-        this.logger.warn('Agent state not found, assuming completed', { sessionId, nodeId });
-        // 状态不存在，可能是已完成清理，视为成功
-        return;
-      }
-
-      // 检查是否完成
-      if (agentState.status === 'completed') {
-        this.logger.info('Agent completed successfully', { sessionId, nodeId });
-        return;
-      }
-
-      // 检查是否失败
-      if (agentState.status === 'failed') {
-        throw new Error(`Agent execution failed: ${agentState.error || 'Unknown error'}`);
-      }
-
-      // 检查超时
-      if (Date.now() - startTime > timeout) {
-        this.logger.warn('Agent execution timeout, marking as completed for demo', { 
-          sessionId, 
-          nodeId,
-          elapsed: Date.now() - startTime 
-        });
-        // 演示模式：超时后标记为完成
-        this.agentOrchestrator.markCompleted(sessionId, { timeout: true, demo: true });
-        return;
-      }
-
-      // 记录进度
-      if ((Date.now() - startTime) % 30000 < checkInterval) { // 每30秒记录一次
-        this.logger.info('Agent still running', { 
-          sessionId, 
-          nodeId, 
-          elapsed: Math.round((Date.now() - startTime) / 1000) + 's',
-          status: agentState.status
-        });
-      }
-
-      // 等待后再次检查
-      await this.sleep(checkInterval);
     }
   }
 
@@ -330,7 +264,8 @@ export class WorkflowExecutor {
         description += `3. 确保移动端适配\n`;
         description += `4. 保存到当前工作目录（example/）\n`;
         description += `5. 文件命名为 index.html\n`;
-        description += `6. 包含完整的HTML结构（<!DOCTYPE html>、<html>、<head>、<body>）\n\n`;
+        description += `6. 包含完整的HTML结构（<!DOCTYPE html>、<html>、<head>、<body>）\n`;
+        description += `7. 必须使用 write 工具将HTML代码写入文件，不要仅在回复中输出代码\n\n`;
         break;
         
       case 'backend-dev':
@@ -421,12 +356,6 @@ export class WorkflowExecutor {
     return false; // 同步执行完成后立即返回
   }
 
-  /**
-   * 休眠辅助方法
-   */
-  private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
 }
 
 /**

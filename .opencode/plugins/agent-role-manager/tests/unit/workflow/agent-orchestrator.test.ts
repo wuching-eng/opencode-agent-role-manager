@@ -46,7 +46,8 @@ describe('AgentOrchestrator', () => {
         body: expect.objectContaining({
           parts: expect.arrayContaining([
             expect.objectContaining({
-              text: expect.stringContaining('Execute task')
+              type: 'text',
+              text: expect.stringContaining('执行任务')
             })
           ])
         })
@@ -58,7 +59,7 @@ describe('AgentOrchestrator', () => {
       expect(state!.session_id).toBe(sessionId);
       expect(state!.node_id).toBe('node-1');
       expect(state!.agent_id).toBe('agent-a');
-      expect(state!.status).toBe('running');
+      expect(state!.status).toBe('completed');
       expect(state!.started_at).toBeGreaterThan(0);
     });
 
@@ -76,6 +77,21 @@ describe('AgentOrchestrator', () => {
         expect.any(Object)
       );
     });
+
+    it('should mark agent as completed when prompt returns', async () => {
+      const node: WorkflowNode = {
+        id: 'node-1',
+        agent: 'agent-a'
+      };
+
+      const sessionId = await orchestrator.spawnAgent(node, {});
+
+      const state = orchestrator.getAgentState(sessionId);
+      expect(state).toBeDefined();
+      expect(state!.status).toBe('completed');
+      expect(state!.completed_at).toBeGreaterThan(0);
+      expect(state!.output).toBeDefined();
+    });
   });
 
   describe('interruptAgent', () => {
@@ -87,6 +103,10 @@ describe('AgentOrchestrator', () => {
       };
       const context = { progress: 50, data: 'partial' };
       const sessionId = await orchestrator.spawnAgent(node, context);
+      
+      // Reset status to running for interrupt test (spawnAgent marks it completed)
+      const agentState = orchestrator.getAgentState(sessionId)!;
+      agentState.status = 'running';
       
       // Mock the session.get to return current context
       client.session.get = vi.fn().mockResolvedValue({
@@ -135,6 +155,10 @@ describe('AgentOrchestrator', () => {
       };
       const savedContext = { progress: 50, data: 'partial' };
       const sessionId = await orchestrator.spawnAgent(node, {});
+      
+      // Reset status to running for interrupt test (spawnAgent marks it completed)
+      const agentState = orchestrator.getAgentState(sessionId)!;
+      agentState.status = 'running';
       
       // Manually set up interrupted state with saved context
       client.session.get = vi.fn().mockResolvedValue({
@@ -295,6 +319,36 @@ describe('AgentOrchestrator', () => {
     it('should create orchestrator instance', () => {
       const instance = createAgentOrchestrator(client as any, logger as any);
       expect(instance).toBeInstanceOf(AgentOrchestrator);
+    });
+  });
+
+  describe('extractResponseText', () => {
+    it('should extract text from string response', () => {
+      const result = (orchestrator as any).extractResponseText('hello world');
+      expect(result).toBe('hello world');
+    });
+
+    it('should extract text from nested response object', () => {
+      const response = { data: { message: { content: 'nested text' } } };
+      const result = (orchestrator as any).extractResponseText(response);
+      expect(result).toBe('nested text');
+    });
+
+    it('should extract text from parts array', () => {
+      const response = { data: { parts: [{ text: 'part text' }] } };
+      const result = (orchestrator as any).extractResponseText(response);
+      expect(result).toBe('part text');
+    });
+
+    it('should fallback to JSON stringify for unknown formats', () => {
+      const response = { foo: 'bar' };
+      const result = (orchestrator as any).extractResponseText(response);
+      expect(result).toContain('foo');
+    });
+
+    it('should return null for null response', () => {
+      const result = (orchestrator as any).extractResponseText(null);
+      expect(result).toBeNull();
     });
   });
 });

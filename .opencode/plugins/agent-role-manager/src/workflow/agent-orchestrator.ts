@@ -59,21 +59,36 @@ export class AgentOrchestrator {
 
 重要提示:
 1. 请完成上述任务
-2. 如果有文件生成，请保存到当前工作目录
+2. 如果有文件生成，必须使用 write/edit 等工具保存到当前工作目录，不要仅在回复中输出代码
 3. 任务完成后，系统会自动检测完成状态
-4. 如果遇到困难，请记录错误信息`;
+4. 如果遇到困难，请记录错误信息
+5. 当前工作目录是: ${process.cwd()}`;
 
-      await this.client.session.prompt({
+      const promptResponse = await this.client.session.prompt({
         path: { id: sessionId },
         body: {
           noReply: false, // Wait for response
           parts: [{
+            type: 'text',
             text: fullPrompt
           }]
         }
       });
 
-      this.logger.info(`Task prompt sent to agent`, { sessionId, nodeId: node.id, taskLength: taskDescription.length });
+      // prompt() 返回意味着 Agent 已经完成响应
+      agentState.status = 'completed';
+      agentState.completed_at = Date.now();
+      agentState.output = promptResponse;
+
+      // 记录响应内容以便调试
+      const responseText = this.extractResponseText(promptResponse);
+      this.logger.info(`Agent task completed`, { 
+        sessionId, 
+        nodeId: node.id, 
+        taskLength: taskDescription.length,
+        duration: agentState.completed_at - agentState.started_at,
+        responsePreview: responseText?.substring(0, 200) || 'empty'
+      });
 
       return sessionId;
     } catch (error) {
@@ -202,6 +217,18 @@ export class AgentOrchestrator {
     this.logger.info(`Agent completed: ${sessionId}`, { sessionId, output });
   }
 
+  private extractResponseText(response: any): string | null {
+    if (!response) return null;
+    if (typeof response === 'string') return response;
+    if (response.data?.message?.content) return response.data.message.content;
+    if (response.data?.content) return response.data.content;
+    if (response.data?.parts?.[0]?.text) return response.data.parts[0].text;
+    if (response.message?.content) return response.message.content;
+    if (response.content) return response.content;
+    if (response.text) return response.text;
+    return JSON.stringify(response).substring(0, 500);
+  }
+
   markFailed(sessionId: string, error: string): void {
     const agent = this.agents.get(sessionId);
     if (!agent) {
@@ -214,6 +241,51 @@ export class AgentOrchestrator {
     agent.completed_at = Date.now();
 
     this.logger.error(`Agent failed: ${sessionId}`, { sessionId, error });
+  }
+
+  /**
+   * 获取真实会话状态 - 通过 OpenCode client 查询
+   */
+  async getRealSessionStatus(sessionId: string): Promise<'running' | 'completed' | 'failed' | 'unknown'> {
+    try {
+      const session = await this.client.session.get({
+        path: { id: sessionId }
+      });
+      
+      if (!session || !session.data) {
+        return 'unknown';
+      }
+
+      const sessionData = session.data;
+      
+      // 检查会话是否完成 - 通过多种方式判断
+      if (sessionData.status === 'completed' || sessionData.status === 'done') {
+        return 'completed';
+      }
+      
+      if (sessionData.status === 'failed' || sessionData.status === 'error') {
+        return 'failed';
+      }
+
+      // 检查是否有完成标志
+      if (sessionData.completedAt || sessionData.finishedAt) {
+        return 'completed';
+      }
+
+      // 检查消息状态 - 如果有 assistant 回复可能表示完成了主要任务
+      if (sessionData.messages && Array.isArray(sessionData.messages)) {
+        const lastMessage = sessionData.messages[sessionData.messages.length - 1];
+        if (lastMessage && lastMessage.role === 'assistant') {
+          // 有回复，可能完成了
+          return 'completed';
+        }
+      }
+
+      return 'running';
+    } catch (error) {
+      this.logger.warn('Failed to get real session status', { sessionId, error: (error as Error).message });
+      return 'unknown';
+    }
   }
 }
 
