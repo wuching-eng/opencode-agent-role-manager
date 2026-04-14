@@ -18,7 +18,8 @@ export class RunWorkflowTool extends BaseTool {
   description = '启动工作流同步顺序执行（等待所有节点完成）';
   parameters = z.object({
     workflow_id: z.string().describe('工作流ID'),
-    context: z.record(z.any()).optional().describe('初始上下文变量')
+    context: z.record(z.any()).optional().describe('初始上下文变量'),
+    instance_id: z.string().optional().describe('恢复已有工作流实例ID（可选）')
   });
 
   constructor(
@@ -47,28 +48,54 @@ export class RunWorkflowTool extends BaseTool {
         return `错误: 找不到工作流 "${workflowId}"`;
       }
 
-      const newInstanceId = randomUUID();
+      let instanceId: string;
+      let isResume = false;
       
-      this.logger.info('Starting synchronous workflow execution', { 
-        instanceId: newInstanceId, 
-        workflowId: workflow.id 
-      });
+      if (args.instance_id) {
+        // 恢复已有实例
+        const existingState = await this.workflowPersistence.load(args.instance_id);
+        if (!existingState) {
+          return `错误: 找不到工作流实例 "${args.instance_id}"`;
+        }
+        if (existingState.workflowId !== workflowId) {
+          return `错误: 实例 ${args.instance_id} 属于工作流 ${existingState.workflowId}，不匹配 ${workflowId}`;
+        }
+        instanceId = args.instance_id;
+        isResume = true;
+        
+        // 重置被中断的running节点为pending，以便重新执行
+        for (const ns of existingState.nodeStatuses) {
+          if (ns.status === 'running') {
+            ns.status = 'pending' as any;
+            ns.startedAt = null;
+          }
+        }
+        await this.workflowPersistence.save(existingState);
+        
+        this.logger.info('Resuming workflow execution', { instanceId, workflowId });
+      } else {
+        instanceId = randomUUID();
+        this.logger.info('Starting synchronous workflow execution', { 
+          instanceId, 
+          workflowId: workflow.id 
+        });
+      }
       
       // 同步执行工作流（会按顺序等待每个节点完成）
-      await this.workflowExecutor.executeWorkflow(workflow, newInstanceId, ctx);
+      await this.workflowExecutor.executeWorkflow(workflow, instanceId, ctx);
       
       // 获取最终状态
-      const finalState = await this.workflowPersistence.load(newInstanceId);
+      const finalState = await this.workflowPersistence.load(instanceId);
       
       this.logger.info('Workflow execution finished', { 
-        instanceId: newInstanceId, 
+        instanceId, 
         status: finalState?.status 
       });
       
       // 生成执行报告
-      let report = `✅ 工作流执行完成\n`;
+      let report = isResume ? `✅ 工作流恢复执行完成\n` : `✅ 工作流执行完成\n`;
       report += `================\n\n`;
-      report += `📋 实例 ID: ${newInstanceId}\n`;
+      report += `📋 实例 ID: ${instanceId}\n`;
       report += `📁 工作流: ${(workflow as any).name || workflow.id}\n`;
       report += `📊 状态: ${finalState?.status || 'unknown'}\n\n`;
       
