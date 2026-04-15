@@ -1,0 +1,105 @@
+{
+  "chapters": [
+    {
+      "chapter_number": 0,
+      "title": "引子 穿越的唐家三少",
+      "summary": "唐门外门弟子唐三因偷学内门绝学，被十七位长老围堵在鬼见愁悬崖。他展示了自己制造的巅峰之作佛怒唐莲后，表明自己未泄露本门绝学。随即运起玄天宝录最高内功，赤裸跳崖而亡，却意外穿越到另一个世界。",
+      "entities": {
+        "characters": [
+          {"name": "唐三", "aliases": ["三少"], "description": "唐门外门弟子，二十九岁，唐门最出色的外门天才，制造出佛怒唐莲", "first_appearance_chapter": 0},
+          {"name": "唐大先生", "aliases": ["掌门"], "description": "唐门掌门，唐门内门长老堂之首", "first_appearance_chapter": 0},
+          {"name": "二长老", "aliases": [], "description": "唐门内门长老", "first_appearance_chapter": 0},
+          {"name": "唐蓝太爷", "aliases": [], "description": "唐门外门长老，曾收养襁褓中的唐三", "first_appearance_chapter": 0}
+        ],
+        "locations": [
+          {"name": "鬼见愁", "description": "唐门所在地山顶，悬崖高约十九秒落程", "first_appearance_chapter": 0},
+          {"name": "巴蜀", "description": "天府之国，唐门所在地", "first_appearance_chapter": 0},
+          {"name": "唐门", "description": "巴蜀最有名门派，分为内外两门", "first_appearance_chapter": 0}
+        ],
+        "items": [
+          {"name": "佛怒唐莲", "description": "唐家外门暗器巅峰之作，世间最霸道的暗器", "first_appearance_chapter": 0},
+          {"name": "玄天宝录", "description": "唐门内门最高内功秘籍", "first_appearance_chapter": 0}
+        ],
+        "events": [
+          {"name": "唐三跳崖明志", "time": "唐三二十九岁", "participants": ["唐三"], "description": "唐三因偷学内门绝学被围堵，展示佛怒唐莲后跳崖"},
+          {"name": "穿越异世界", "time": "跳崖后", "participants": ["唐三"], "description": "唐三被白光笼罩后穿越到斗罗大陆"}
+        ]
+      }
+    },
+    {
+      "chapter_number": 1,
+      "title": "第1章 斗罗大陆，异界唐三（一）",
+      "summary": "唐三穿越到斗罗大陆天斗帝国法斯诺行省圣魂村，成为一个五岁儿童。他每天早晨在山顶修炼紫极魔瞳，感叹玄天功第一重瓶颈无法突破。他回忆起前世在唐门的经历，决定在这个世界再现唐门辉煌。",
+      "entities": {
+        "characters": [
+          {"name": "唐三", "aliases": [], "description": "穿越到斗罗大陆的唐门外门弟子，重生为圣魂村五岁儿童", "first_appearance_chapter": 1},
+          {"name": "唐昊", "aliases": [], "description": "唐三的父亲，圣魂村唯一的铁匠", "first_appearance_chapter": 1}
+        ],
+        "locations": [
+          {"name": "斗罗大陆", "description": "没有魔法和斗气的世界，存在神奇的武魂", "first_appearance_chapter": 1},
+          {"name": "天斗帝国", "description": "斗罗大陆两大帝国之一", "first_appearance_chapter": 1},
+          {"name": "法斯诺行省", "description": "天斗帝国西南行省，位于两国交界处", "first_appearance_chapter": 1},
+          {"name": "圣魂村", "description": "法斯诺行省诺丁城南的小村庄，传说曾走出过魂圣", "first_appearance_chapter": 1},
+          {"name": "诺丁城", "description": "距离星罗帝国不到二百里的城市", "first_appearance_chapter": 1}
+        ],
+        "items": [
+          {"name": "玄天功", "description": "唐门内功心法，共九重", "first_appearance_chapter": 1},
+          {"name": "紫极魔瞳", "description": "唐门练眼之法，借助紫气东来修炼", "first_appearance_chapter": 1},
+          {"name": "玄玉手", "description": "唐门练手之法，令手掌坚韧并隔绝毒素", "first_appearance_chapter": 1},
+          {"name": "控鹤擒龙", "description": "唐门擒拿之法", "first_appearance_chapter": 1},
+          {"name": "鬼影迷踪", "description": "唐门轻身之法", "first_appearance_chapter": 1},
+          {"name": "暗器百解", "description": "唐门暗器使用方法", "first_appearance_chapter": 1}
+        ],
+        "events": [
+          {"name": "唐三出生", "time": "五年前", "participants": ["唐三", "唐昊"], "description": "唐三在圣魂村出生，母亲难产去世"},
+          {"name": "唐三开始修炼", "time": "一岁多", "participants": ["唐三"], "description": "唐三开始修炼玄天功"},
+          {"name": "唐三晨练紫极魔瞳", "time": "每天早晨", "participants": ["唐三"], "description": "唐三在山顶修炼紫极魔瞳"}
+        ]
+      }
+    },
+    {
+      "chapter_number": 2,
+      "title": "第2章 斗罗大陆，异界唐三（二）",
+      "summary": "唐三向父亲唐昊学习锻造。唐昊让唐三用锤子锻造铁块一万下才能开始学习锻造。唐三开始艰苦的锻造修炼，每天早晨练功，白天做饭和锻造。",
+      "entities": {
+        "characters": [
+          {"name": "唐三", "aliases": ["小三"], "description": "六岁的唐三开始学习锻造", "first_appearance_chapter": 2},
+          {"name": "唐昊", "aliases": ["爸爸"], "description": "唐三的父亲，颓废的铁匠，经常喝酒", "first_appearance_chapter": 2}
+        ],
+        "locations": [
+          {"name": "圣魂村", "description": "唐三的家所在村庄", "first_appearance_chapter": 2},
+          {"name": "铁匠铺", "description": "唐昊的铁匠铺，三间土坯房", "first_appearance_chapter": 2}
+        ],
+        "items": [
+          {"name": "生铁", "description": "包含铁母的铁矿，可用于打造暗器", "first_appearance_chapter": 2},
+          {"name": "铁母", "description": "生铁中包含的优质材料", "first_appearance_chapter": 2},
+          {"name": "大铁坨", "description": "包含众多杂质的凡铁，唐三需要锻造一万下", "first_appearance_chapter": 2}
+        ],
+        "events": [
+          {"name": "唐三开始锻造修炼", "time": "某天", "participants": ["唐三", "唐昊"], "description": "唐三开始锻造大铁坨一万下"}
+        ]
+      }
+    },
+    {
+      "chapter_number": 3,
+      "title": "第3章 斗罗大陆，异界唐三（三）",
+      "summary": "唐三完成了锻造修炼，理解了百炼成钢的道理。唐昊告诉他用凡铁打造出神器才是神匠。老杰克告知唐三三天后将进行武魂觉醒仪式，诺丁城武魂分殿的执事大人会来帮助孩子们觉醒武魂。",
+      "entities": {
+        "characters": [
+          {"name": "唐三", "aliases": [], "description": "完成锻造一万下的修炼", "first_appearance_chapter": 3},
+          {"name": "唐昊", "aliases": [], "description": "指导唐三锻造，传授神匠理念", "first_appearance_chapter": 3},
+          {"name": "老杰克", "aliases": ["杰克爷爷"], "description": "圣魂村村长，六十多岁，对唐三很好", "first_appearance_chapter": 3}
+        ],
+        "locations": [
+          {"name": "圣魂村", "description": "武魂觉醒仪式将在村中央举行", "first_appearance_chapter": 3},
+          {"name": "星罗帝国", "description": "斗罗大陆另一大帝国，位于南方", "first_appearance_chapter": 3}
+        ],
+        "items": [],
+        "events": [
+          {"name": "唐三完成一万锤锻造", "time": "十一天后", "participants": ["唐三"], "description": "唐三锻造大铁坨一万下完成"},
+          {"name": "武魂觉醒仪式公布", "time": "三天后", "participants": ["老杰克", "唐三", "唐昊"], "description": "老杰克告知唐三将参加武魂觉醒仪式"}
+        ]
+      }
+    }
+  ]
+}

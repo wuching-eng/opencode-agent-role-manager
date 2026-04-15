@@ -1,0 +1,192 @@
+{
+  "characters": [
+    {
+      "name": "唐三",
+      "description": "唐门外门弟子，穿越到斗罗大陆的圣魂村成为五岁儿童。前世为唐门外门天才，制造出佛怒唐莲，因偷学内门绝学被围堵，跳崖后穿越到异世界",
+      "relationships": [
+        {"target": "唐昊", "type": "父子"},
+        {"target": "唐蓝太爷", "type": "师徒/收养"},
+        {"target": "唐大先生", "type": "门派归属"},
+        {"target": "二长老", "type": "门派归属"}
+      ],
+      "faction": "唐门"
+    },
+    {
+      "name": "唐昊",
+      "description": "唐三的父亲，圣魂村唯一的铁匠，颓废且经常喝酒，对唐三较为冷漠",
+      "relationships": [
+        {"target": "唐三", "type": "父子"}
+      ],
+      "faction": "圣魂村"
+    },
+    {
+      "name": "唐大先生",
+      "description": "唐门掌门，唐门内门长老堂之首",
+      "relationships": [
+        {"target": "唐三", "type": "门派归属"}
+      ],
+      "faction": "唐门"
+    },
+    {
+      "name": "二长老",
+      "description": "唐门内门长老，参与围堵唐三",
+      "relationships": [
+        {"target": "唐三", "type": "门派冲突"}
+      ],
+      "faction": "唐门"
+    },
+    {
+      "name": "唐蓝太爷",
+      "description": "唐门外门长老，曾收养襁褓中的唐三，传授武艺",
+      "relationships": [
+        {"target": "唐三", "type": "师徒/收养"}
+      ],
+      "faction": "唐门"
+    },
+    {
+      "name": "老杰克",
+      "description": "圣魂村村长，六十多岁，对唐三很好，主持武魂觉醒仪式",
+      "relationships": [
+        {"target": "唐三", "type": "关怀"}
+      ],
+      "faction": "圣魂村"
+    }
+  ],
+  "items": [
+    {
+      "name": "佛怒唐莲",
+      "description": "唐家外门暗器巅峰之作，世间最霸道的暗器",
+      "purpose": "唐三为证明自己能力制造的巅峰暗器，用于展示",
+      "significance": "代表了唐三在前世的最高暗器成就，也是导致他被围堵的原因"
+    },
+    {
+      "name": "玄天宝录",
+      "description": "唐门内门最高内功秘籍",
+      "purpose": "唐门内功心法，共九重",
+      "significance": "唐三穿越后仍修炼玄天功第一重，是他在斗罗大陆修炼的根基"
+    },
+    {
+      "name": "玄天功",
+      "description": "唐门内功心法，共九重",
+      "purpose": "内功修炼",
+      "significance": "唐三在斗罗大陆修炼的主要内功心法"
+    },
+    {
+      "name": "紫极魔瞳",
+      "description": "唐门练眼之法，借助紫气东来修炼",
+      "purpose": "修炼眼力和目力",
+      "significance": "唐三每天早晨在山顶修炼的技能"
+    },
+    {
+      "name": "玄玉手",
+      "description": "唐门练手之法，令手掌坚韧并隔绝毒素",
+      "purpose": "锻造和暗器操作",
+      "significance": "唐三进行锻造修炼的基础"
+    },
+    {
+      "name": "控鹤擒龙",
+      "description": "唐门擒拿之法",
+      "purpose": "近身擒拿武技",
+      "significance": "唐门武学传承"
+    },
+    {
+      "name": "鬼影迷踪",
+      "description": "唐门轻身之法",
+      "purpose": "轻身闪避",
+      "significance": "唐门武学传承"
+    },
+    {
+      "name": "暗器百解",
+      "description": "唐门暗器使用方法",
+      "purpose": "使用暗器的技法",
+      "significance": "唐三计划在斗罗大陆重现唐门辉煌的核心技能"
+    },
+    {
+      "name": "生铁",
+      "description": "包含铁母的铁矿，可用于打造暗器",
+      "purpose": "锻造材料",
+      "significance": "唐三锻造修炼的材料"
+    },
+    {
+      "name": "铁母",
+      "description": "生铁中包含的优质材料",
+      "purpose": "打造神器暗器的材料",
+      "significance": "唐昊所说的神匠所需材料"
+    },
+    {
+      "name": "大铁坨",
+      "description": "包含众多杂质的凡铁，唐三需要锻造一万下",
+      "purpose": "锻造修炼",
+      "significance": "唐三锻造修炼的对象，象征百炼成钢的道理"
+    }
+  ],
+  "factions": [
+    {
+      "name": "唐门",
+      "members": ["唐三", "唐大先生", "二长老", "唐蓝太爷"],
+      "goals": "传承唐门武学与暗器绝学，门派分为内外两门，严禁内门绝学外传"
+    },
+    {
+      "name": "圣魂村",
+      "members": ["唐三", "唐昊", "老杰克"],
+      "goals": "普通村庄，期望有孩子能成为魂师"
+    },
+    {
+      "name": "天斗帝国",
+      "members": [],
+      "goals": "斗罗大陆两大帝国之一，管辖法斯诺行省等行省"
+    }
+  ],
+  "locations": [
+    {
+      "name": "鬼见愁",
+      "description": "唐门所在地山顶，悬崖高约十九秒落程",
+      "geopolitical_status": "唐门禁地，唐三在此跳崖明志"
+    },
+    {
+      "name": "巴蜀",
+      "description": "天府之国，唐门所在地",
+      "geopolitical_status": "天斗帝国境内"
+    },
+    {
+      "name": "唐门",
+      "description": "巴蜀最有名门派，分为内外两门",
+      "geopolitical_status": "巴蜀名门正派"
+    },
+    {
+      "name": "斗罗大陆",
+      "description": "没有魔法和斗气的世界，存在神奇的武魂",
+      "geopolitical_status": "主要故事发生地"
+    },
+    {
+      "name": "天斗帝国",
+      "description": "斗罗大陆两大帝国之一",
+      "geopolitical_status": "帝国政权"
+    },
+    {
+      "name": "法斯诺行省",
+      "description": "天斗帝国西南行省，位于两国交界处",
+      "geopolitical_status": "天斗帝国行省"
+    },
+    {
+      "name": "圣魂村",
+      "description": "法斯诺行省诺丁城南的小村庄，传说曾走出过魂圣",
+      "geopolitical_status": "天斗帝国法斯诺行省小村庄"
+    },
+    {
+      "name": "诺丁城",
+      "description": "距离星罗帝国不到二百里的城市",
+      "geopolitical_status": "天斗帝国城市，武魂分殿所在地"
+    },
+    {
+      "name": "星罗���国",
+      "description": "斗罗大陆另一大帝国，位于南方",
+      "geopolitical_status": "帝国政权，与天斗帝国对立"
+    },
+    {
+      "name": "铁匠铺",
+      "description": "唐昊的铁匠铺，三间土坯房",
+      "geopolitical_status": "圣魂村内"
+    }
+  ]
+}

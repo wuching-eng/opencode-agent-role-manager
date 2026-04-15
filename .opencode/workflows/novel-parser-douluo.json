@@ -1,0 +1,35 @@
+{
+  "id": "novel-parser-douluo",
+  "name": "斗罗大陆小说解析",
+  "description": "解析《斗罗大陆》前3章（约2.6万字），输出3层结构化JSON",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "setup",
+      "agent": "default",
+      "action": "verify_input",
+      "description": "确认 example/novel-parser/douluo-preview.txt 存在且可读。这是《斗罗大陆》的前3章预览文本（约2.6万字），包含引子和第1-3大章的内容。如果文件不存在，请报告错误。"
+    },
+    {
+      "id": "chapter_parser",
+      "agent": "novel-chapter-parser",
+      "action": "parse_chapters",
+      "dependencies": ["setup"],
+      "description": "读取 example/novel-parser/douluo-preview.txt 中的小说文本。\n将小说按大章节解析（引子 + 第1章'斗罗大陆，异界唐三' + 第2章'废武魂与先天满魂力' + 第3章'双生武魂'），提取以下结构化信息并保存为 example/novel-parser/01-chapter-parsed-douluo.json：\n\nJSON Schema:\n{\n  \"chapters\": [\n    {\n      \"chapter_number\": 1,\n      \"title\": \"章节标题\",\n      \"summary\": \"200字以内的章节摘要\",\n      \"entities\": {\n        \"characters\": [{\"name\": \"\", \"aliases\": [], \"description\": \"\", \"first_appearance_chapter\": 1}],\n        \"locations\": [{\"name\": \"\", \"description\": \"\", \"first_appearance_chapter\": 1}],\n        \"items\": [{\"name\": \"\", \"description\": \"\", \"owner\": \"\", \"first_appearance_chapter\": 1}],\n        \"events\": [{\"name\": \"\", \"time\": \"\", \"participants\": [], \"description\": \"\"}]\n      }\n    }\n  ]\n}\n\n要求：\n1. 确保每个实体只记录一次，首次出现的章节号要准确。\n2. 必须包含至少5个人物、4个地点、3个物品、5个事件。\n3. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n4. 使用 write 工具将 JSON 内容保存到 example/novel-parser/01-chapter-parsed-douluo.json。"
+    },
+    {
+      "id": "volume_integrator",
+      "agent": "novel-volume-integrator",
+      "action": "integrate_volume",
+      "dependencies": ["chapter_parser"],
+      "description": "读取 example/novel-parser/01-chapter-parsed-douluo.json。\n基于章节解析结果，整合出卷级别的结构化信息并保存为 example/novel-parser/02-volume-integrated-douluo.json：\n\nJSON Schema:\n{\n  \"characters\": [{\"name\": \"\", \"description\": \"\", \"relationships\": [{\"target\": \"\", \"type\": \"\"}], \"faction\": \"\"}],\n  \"items\": [{\"name\": \"\", \"description\": \"\", \"purpose\": \"\", \"significance\": \"\"}],\n  \"factions\": [{\"name\": \"\", \"members\": [], \"goals\": \"\"}],\n  \"locations\": [{\"name\": \"\", \"description\": \"\", \"geopolitical_status\": \"\"}]\n}\n\n要求：\n1. 从章节信息中推断人物关系（如师徒、敌对、盟友、父子）。\n2. 归纳物品的核心用途和在故事中的意义。\n3. 识别势力派系（如唐门、武魂殿、圣魂村等）。\n4. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n5. 使用 write 工具保存到 example/novel-parser/02-volume-integrated-douluo.json。"
+    },
+    {
+      "id": "global_fusion",
+      "agent": "novel-global-fusion",
+      "action": "fuse_global",
+      "dependencies": ["volume_integrator"],
+      "description": "读取 example/novel-parser/02-volume-integrated-douluo.json。\n基于卷整合结果，生成最终的全局世界观和可复用实体库，保存为 example/novel-parser/03-global-fusion-douluo.json：\n\nJSON Schema:\n{\n  \"worldbuilding\": {\"magic_system\": \"\", \"history\": \"\", \"rules\": []},\n  \"timeline\": [{\"era\": \"\", \"events\": []}],\n  \"character_arcs\": [{\"name\": \"\", \"arc\": \"\", \"transformations\": []}],\n  \"reusable_entities\": {\n    \"characters\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"locations\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"items\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"events\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}]\n  }\n}\n\n要求：\n1. 构建完整的世界观（武魂体系、魂师职业等级、历史背景）。\n2. 梳理故事的时间线（从唐门穿越到斗罗大陆觉醒武魂）。\n3. 总结每个人物的成长弧光和关键转变节点。\n4. 在 reusable_entities 中生成 cleaned 的、带标签的实体列表，方便新故事复用。\n5. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n6. 使用 write 工具保存到 example/novel-parser/03-global-fusion-douluo.json。"
+    }
+  ]
+}
