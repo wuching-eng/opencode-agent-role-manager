@@ -1,0 +1,64 @@
+{
+  "chapters": [
+    {
+      "chapter_number": 1,
+      "title": "青石村的黎明",
+      "summary": "清晨，年轻守望者林云在青石村醒来，开始日常巡逻。村民阿福与林云交谈，提到近日幽暗森林不太平。德高望重的青石老人是村里的导师，曾是游历四方的法师，传授林云法术与武艺。林云前往青云古塔巡查，这座古塔据说是仙人道场，虽已荒废但仍留存神秘力量。",
+      "entities": {
+        "characters": [
+          {"name": "林云", "aliases": ["守望者"], "description": "青石村年轻的守望者，负责村口巡逻", "first_appearance_chapter": 1},
+          {"name": "阿福", "aliases": [], "description": "青石村村民，背竹篓", "first_appearance_chapter": 1},
+          {"name": "青石老人", "aliases": ["导师"], "description": "村中德高望重的导师，年轻时是游历四方的法师", "first_appearance_chapter": 1}
+        ],
+        "locations": [
+          {"name": "青石村", "description": "宁静的村庄，林云的家乡", "first_appearance_chapter": 1},
+          {"name": "青云古塔", "description": "古老的石塔，曾是仙人道场，虽荒废但留存神秘力量", "first_appearance_chapter": 1},
+          {"name": "幽暗森林", "description": "村外危险的森林，近日不太平", "first_appearance_chapter": 1}
+        ],
+        "items": [],
+        "events": [
+          {"name": "林云早晨巡逻", "time": "清晨", "participants": ["林云"], "description": "林云推开木门，深吸空气，开始在村口巡逻"},
+          {"name": "青石老人嘱托", "time": "早晨", "participants": ["林云", "青石老人"], "description": "青石老人告知林云幽暗森林不太平，让他多加留意"}
+        ]
+      }
+    },
+    {
+      "chapter_number": 2,
+      "title": "黑云笼罩",
+      "summary": "傍晚林云回村，发现黑袍使者闯入村庄寻找青云玉，并威胁村民交出宝物。青石老人出面拒绝，黑袍使者出手攻击。林云拔剑抵挡但实力不敌，青石老人暗中将断剑交给林云，让他前往青云古塔寻找答案，暗示青云玉的力量该觉醒了。",
+      "entities": {
+        "characters": [
+          {"name": "黑袍使者", "aliases": ["黑袍人"], "description": "身披黑袍的使者，手持断剑\"青云\"，为主人寻找青云玉", "first_appearance_chapter": 2}
+        ],
+        "locations": [
+          {"name": "村中心", "description": "村庄空地，黑袍使者与村民对峙之处", "first_appearance_chapter": 2}
+        ],
+        "items": [
+          {"name": "青云玉", "description": "神秘的玉佩，黑袍使者寻找的宝物，青石老人称其早已不在村中", "first_appearance_chapter": 2},
+          {"name": "古剑\"青云\"", "aliases": ["断剑"], "description": "黑袍使者手中的断剑，剑身刻有古老符文，闪烁微光", "first_appearance_chapter": 2}
+        ],
+        "events": [
+          {"name": "黑袍使者入侵", "time": "傍晚", "participants": ["黑袍使者", "阿福"], "description": "黑袍使者闯入村庄，威胁村民交出青云玉"},
+          {"name": "青石老人对峙", "time": "傍晚", "participants": ["青石老人", "黑袍使者"], "description": "青石老人出面拒绝，声称青云玉早已不在村中"},
+          {"name": "林云护村", "time": "傍晚", "participants": ["林云", "黑袍使者"], "description": "林云拔出短剑阻挡黑袍使者，但被击退"}
+        ]
+      }
+    },
+    {
+      "chapter_number": 3,
+      "title": "启程",
+      "summary": "夜幕降临，林云站在青云古塔前，手握断剑。阿福追来要求同去，林云拒绝让他留在村里帮助青石老人。林云握紧断剑步入幽暗森林，远处传来黑袍使者的笑声，暗示追捕才开始。林云为保护青石村、揭开青云玉秘密，义无反顾地深入森林。",
+      "entities": {
+        "characters": [],
+        "locations": [],
+        "items": [
+          {"name": "短剑", "description": "林云的武器，用于防身", "first_appearance_chapter": 3}
+        ],
+        "events": [
+          {"name": "林云前往青云古塔", "time": "夜幕", "participants": ["林云", "阿福"], "description": "阿福追来要同去，林云拒绝让他留在村里"},
+          {"name": "林云进入幽暗森林", "time": "夜晚", "participants": ["林云"], "description": "林云握紧断剑迈入幽暗森林，身影渐渐融入深处"}
+        ]
+      }
+    }
+  ]
+}
