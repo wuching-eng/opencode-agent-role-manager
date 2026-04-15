@@ -22,7 +22,8 @@ import {
   SwitchAgentTool, 
   GetCurrentAgentTool, 
   ListAgentsTool,
-  AgentRoleDiagnosticTool
+  AgentRoleDiagnosticTool,
+  ListModelsTool
 } from './src/tools';
 
 // Workflow Tools
@@ -164,6 +165,7 @@ export const AgentRolePlugin = async (ctx: any) => {
     new GetCurrentAgentTool(sessionManager, agentRegistry, logger),
     new ListAgentsTool(agentRegistry, logger),
     new AgentRoleDiagnosticTool(agentRegistry, logger),
+    new ListModelsTool(client, logger),
     // Workflow tools
     new ListWorkflowsTool(workflowLoader, logger),
     new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, workflowExecutor, logger),
@@ -177,7 +179,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   ]);
   
   console.log('   ✓ Tools registered');
-  console.log('   Total tools:', toolRegistry.size(), '(5 original + 9 workflow)');
+  console.log('   Total tools:', toolRegistry.size(), '(6 original + 9 workflow)');
   console.log();
 
   // 5. 注册事件处理器
@@ -287,7 +289,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   console.log('Architecture Layers:');
   console.log('  Core:      OpenCodeClient, SessionManager, EventBus, SessionMonitor');
   console.log('  Agents:    AgentRegistry (5 roles)');
-  console.log('  Tools:     ToolRegistry (14 tools)');
+  console.log('  Tools:     ToolRegistry (15 tools)');
   console.log('  Prompts:   PromptInjector');
   console.log('  Workflow:  WorkflowEngine, WorkflowLoader, Persistence, Visualizer, Orchestrator, Executor');
   console.log('════════════════════════════════════════════════════════════');

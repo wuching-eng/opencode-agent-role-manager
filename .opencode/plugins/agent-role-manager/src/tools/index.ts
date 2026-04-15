@@ -12,3 +12,4 @@ export { SwitchAgentTool } from './implementations/switch-agent.tool';
 export { GetCurrentAgentTool } from './implementations/get-current-agent.tool';
 export { ListAgentsTool } from './implementations/list-agents.tool';
 export { AgentRoleDiagnosticTool } from './implementations/agent-role-diagnostic.tool';
+export { ListModelsTool } from './implementations/list-models.tool';

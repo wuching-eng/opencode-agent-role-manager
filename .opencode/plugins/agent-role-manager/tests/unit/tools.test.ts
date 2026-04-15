@@ -8,7 +8,8 @@ import {
   SpawnSubAgentTool, 
   SwitchAgentTool, 
   GetCurrentAgentTool, 
-  ListAgentsTool 
+  ListAgentsTool,
+  ListModelsTool
 } from '../../src/tools';
 import { createAgentRegistry } from '../../src/agents/agent-registry';
 import { createSessionManager } from '../../src/core/session-manager';
@@ -264,6 +265,175 @@ describe('Tools Layer (Refactored)', () => {
       // Test with sessionID (different case)
       const result2 = await tool.execute({}, { sessionID: 'test-123' });
       expect(result2).toContain('前端开发');
+    });
+  });
+
+  describe('ListModelsTool', () => {
+    it('should list all models from providers', async () => {
+      const mockClientWithModels = {
+        config: {
+          providers: vi.fn().mockResolvedValue({
+            data: {
+              providers: [
+                {
+                  id: 'anthropic',
+                  name: 'Anthropic',
+                  models: {
+                    'claude-3-5-sonnet': {
+                      name: 'Claude 3.5 Sonnet',
+                      capabilities: { toolcall: true, reasoning: true, attachment: false, input: { image: true }, output: { text: true } },
+                      status: 'active',
+                      cost: { input: 3, output: 15 },
+                      limit: { context: 200000, output: 8192 }
+                    },
+                    'claude-3-opus': {
+                      name: 'Claude 3 Opus',
+                      capabilities: { toolcall: true, reasoning: true, attachment: false, input: { image: true }, output: { text: true } },
+                      status: 'active',
+                      cost: { input: 15, output: 75 },
+                      limit: { context: 200000, output: 4096 }
+                    }
+                  }
+                },
+                {
+                  id: 'openai',
+                  name: 'OpenAI',
+                  models: {
+                    'gpt-4o': {
+                      name: 'GPT-4o',
+                      capabilities: { toolcall: true, reasoning: false, attachment: false, input: { image: true }, output: { text: true } },
+                      status: 'beta',
+                      cost: { input: 5, output: 15 },
+                      limit: { context: 128000, output: 4096 }
+                    }
+                  }
+                }
+              ]
+            }
+          })
+        }
+      };
+
+      const tool = new ListModelsTool(mockClientWithModels, logger);
+      const result = await tool.execute({}, { sessionId: 'test' });
+
+      expect(result).toContain('Claude 3.5 Sonnet');
+      expect(result).toContain('GPT-4o');
+      expect(result).toContain('anthropic');
+      expect(result).toContain('openai');
+      expect(result).toContain('共 3 个');
+    });
+
+    it('should filter by provider', async () => {
+      const mockClientWithModels = {
+        config: {
+          providers: vi.fn().mockResolvedValue({
+            data: {
+              providers: [
+                {
+                  id: 'anthropic',
+                  name: 'Anthropic',
+                  models: {
+                    'claude-3-5-sonnet': {
+                      name: 'Claude 3.5 Sonnet',
+                      capabilities: { toolcall: true, reasoning: true, attachment: false, input: { image: true }, output: { text: true } },
+                      status: 'active'
+                    }
+                  }
+                },
+                {
+                  id: 'openai',
+                  name: 'OpenAI',
+                  models: {
+                    'gpt-4o': {
+                      name: 'GPT-4o',
+                      capabilities: { toolcall: true, reasoning: false, attachment: false, input: { image: true }, output: { text: true } },
+                      status: 'beta'
+                    }
+                  }
+                }
+              ]
+            }
+          })
+        }
+      };
+
+      const tool = new ListModelsTool(mockClientWithModels, logger);
+      const result = await tool.execute({ provider: 'anthropic' }, { sessionId: 'test' });
+
+      expect(result).toContain('Claude 3.5 Sonnet');
+      expect(result).not.toContain('GPT-4o');
+      expect(result).toContain('过滤: anthropic');
+    });
+
+    it('should show verbose metadata when requested', async () => {
+      const mockClientWithModels = {
+        config: {
+          providers: vi.fn().mockResolvedValue({
+            data: {
+              providers: [
+                {
+                  id: 'anthropic',
+                  name: 'Anthropic',
+                  models: {
+                    'claude-3-5-sonnet': {
+                      name: 'Claude 3.5 Sonnet',
+                      capabilities: { toolcall: true, reasoning: false, attachment: false, input: { text: true }, output: { text: true } },
+                      status: 'active',
+                      cost: { input: 3, output: 15 },
+                      limit: { context: 200000, output: 8192 }
+                    }
+                  }
+                }
+              ]
+            }
+          })
+        }
+      };
+
+      const tool = new ListModelsTool(mockClientWithModels, logger);
+      const result = await tool.execute({ verbose: true }, { sessionId: 'test' });
+
+      expect(result).toContain('$3/1K in');
+      expect(result).toContain('$15/1K out');
+      expect(result).toContain('200,000 tokens');
+      expect(result).toContain('8,192 tokens');
+    });
+
+    it('should handle empty providers gracefully', async () => {
+      const mockClientWithModels = {
+        config: {
+          providers: vi.fn().mockResolvedValue({
+            data: { providers: [] }
+          })
+        }
+      };
+
+      const tool = new ListModelsTool(mockClientWithModels, logger);
+      const result = await tool.execute({}, { sessionId: 'test' });
+
+      expect(result).toContain('没有配置任何模型提供商');
+    });
+
+    it('should handle unsupported client gracefully', async () => {
+      const tool = new ListModelsTool({}, logger);
+      const result = await tool.execute({}, { sessionId: 'test' });
+
+      expect(result).toContain('不支持');
+    });
+
+    it('should handle API errors gracefully', async () => {
+      const mockClientWithModels = {
+        config: {
+          providers: vi.fn().mockRejectedValue(new Error('Network error'))
+        }
+      };
+
+      const tool = new ListModelsTool(mockClientWithModels, logger);
+      const result = await tool.execute({}, { sessionId: 'test' });
+
+      expect(result).toContain('获取模型列表失败');
+      expect(result).toContain('Network error');
     });
   });
 });
