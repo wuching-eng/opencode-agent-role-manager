@@ -13,3 +13,4 @@ export { GetCurrentAgentTool } from './implementations/get-current-agent.tool';
 export { ListAgentsTool } from './implementations/list-agents.tool';
 export { AgentRoleDiagnosticTool } from './implementations/agent-role-diagnostic.tool';
 export { ListModelsTool } from './implementations/list-models.tool';
+export { PreprocessNovelTool } from './implementations/preprocess-novel.tool';
