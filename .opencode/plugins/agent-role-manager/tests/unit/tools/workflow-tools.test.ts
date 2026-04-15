@@ -76,6 +76,7 @@ describe('Workflow Tools', () => {
     let mockEngine: any;
     let mockOrchestrator: any;
     let mockPersistence: any;
+    let mockExecutor: any;
 
     beforeEach(() => {
       mockLoader = {
@@ -96,34 +97,38 @@ describe('Workflow Tools', () => {
         load: vi.fn(),
         save: vi.fn().mockResolvedValue(undefined)
       };
+      mockExecutor = {
+        executeWorkflow: vi.fn().mockResolvedValue(undefined)
+      };
     });
 
     it('应该使用snake_case参数启动新工作流', async () => {
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ workflow_id: 'test-wf' }, mockContext);
 
-      expect(result).toContain('工作流已启动');
+      expect(result).toContain('工作流执行完成');
       expect(mockLoader.load).toHaveBeenCalledWith('test-wf');
+      expect(mockExecutor.executeWorkflow).toHaveBeenCalled();
     });
 
     it('应该使用camelCase参数启动新工作流', async () => {
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ workflowId: 'test-wf' }, mockContext);
 
-      expect(result).toContain('工作流已启动');
+      expect(result).toContain('工作流执行完成');
       expect(mockLoader.load).toHaveBeenCalledWith('test-wf');
     });
 
     it('应该使用id参数启动新工作流', async () => {
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ id: 'test-wf' }, mockContext);
 
-      expect(result).toContain('工作流已启动');
+      expect(result).toContain('工作流执行完成');
       expect(mockLoader.load).toHaveBeenCalledWith('test-wf');
     });
 
     it('应该在缺少workflow_id时返回错误提示', async () => {
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({}, mockContext);
 
       expect(result).toContain('错误');
@@ -134,7 +139,7 @@ describe('Workflow Tools', () => {
     it('应该在工作流不存在时返回错误', async () => {
       mockLoader.load = vi.fn().mockReturnValue(null);
 
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ workflow_id: 'non-existent' }, mockContext);
 
       expect(result).toContain('找不到工作流');
@@ -143,20 +148,23 @@ describe('Workflow Tools', () => {
     it('应该恢复已有工作流实例', async () => {
       mockPersistence.load = vi.fn().mockResolvedValue({
         instanceId: 'existing-instance',
-        status: 'paused'
+        workflowId: 'test-wf',
+        status: 'paused',
+        nodeStatuses: [{ nodeId: 'node1', status: 'running' }]
       });
 
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ workflow_id: 'test-wf', instance_id: 'existing-instance' }, mockContext);
 
-      expect(result).toContain('工作流已恢复');
+      expect(result).toContain('工作流恢复执行完成');
       expect(mockPersistence.load).toHaveBeenCalledWith('existing-instance');
+      expect(mockExecutor.executeWorkflow).toHaveBeenCalled();
     });
 
     it('应该在恢复时找不到实例返回错误', async () => {
       mockPersistence.load = vi.fn().mockResolvedValue(null);
 
-      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockLogger);
+      const tool = new RunWorkflowTool(mockLoader, mockEngine, mockOrchestrator, mockPersistence, mockExecutor, mockLogger);
       const result = await tool.execute({ workflow_id: 'test-wf', instance_id: 'non-existent' }, mockContext);
 
       expect(result).toContain('找不到工作流实例');

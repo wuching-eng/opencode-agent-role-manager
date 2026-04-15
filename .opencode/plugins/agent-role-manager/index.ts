@@ -149,7 +149,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   const workflowPersistence = createWorkflowPersistence(logger, join(directory, '.opencode', 'workflow-state'));
   const workflowVisualizer = createWorkflowVisualizer();
   const workflowEngine = new WorkflowEngine(logger);
-  const agentOrchestrator = createAgentOrchestrator(client, logger);
+  const agentOrchestrator = createAgentOrchestrator(client, logger, agentRegistry);
   const workflowExecutor = createWorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger);
   console.log('   ✓ Workflow layer initialized');
   console.log('   Components: WorkflowEngine, WorkflowLoader, WorkflowPersistence, WorkflowVisualizer, AgentOrchestrator, WorkflowExecutor');
@@ -177,7 +177,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   ]);
   
   console.log('   ✓ Tools registered');
-  console.log('   Total tools:', toolRegistry.size(), '(5 original + 8 workflow)');
+  console.log('   Total tools:', toolRegistry.size(), '(5 original + 9 workflow)');
   console.log();
 
   // 5. 注册事件处理器
@@ -204,11 +204,23 @@ export const AgentRolePlugin = async (ctx: any) => {
 
   eventBus.on('message:updated', async (input, output) => {
     console.log('[DIAGNOSTIC] message:updated triggered');
-    const sessionId = input.sessionId;
+    const sessionId = input.sessionId || input.properties?.sessionID;
     const message = input.message || {};
 
     if (message.content) {
       sessionMonitor.recordMessage(sessionId, message.role || 'user', message.content);
+    }
+
+    // Fallback: if this is an assistant response for a pending workflow agent, resolve it
+    if (sessionId && agentOrchestrator.hasPendingAgent(sessionId) && message.role === 'assistant') {
+      try {
+        const messages = await opencodeClient.getMessages(sessionId, 5);
+        const summary = agentOrchestrator.extractSummaryFromMessages(messages);
+        agentOrchestrator.resolveCompletion(sessionId, { summary, messages });
+      } catch (error) {
+        logger.error('Failed to process message completion', { sessionId, error: (error as Error).message });
+        agentOrchestrator.resolveCompletion(sessionId, { summary: message.content?.substring(0, 500) || '' });
+      }
     }
 
     if (message.role !== 'user') return;
@@ -239,6 +251,20 @@ export const AgentRolePlugin = async (ctx: any) => {
     await sessionManager.clearState(sessionId);
   });
 
+  eventBus.on('session.idle', async (input, output) => {
+    const sessionId = input.properties?.sessionID || input.sessionID || input.sessionId || input.id;
+    if (!sessionId || !agentOrchestrator.hasPendingAgent(sessionId)) return;
+
+    try {
+      const messages = await opencodeClient.getMessages(sessionId, 5);
+      const summary = agentOrchestrator.extractSummaryFromMessages(messages);
+      agentOrchestrator.resolveCompletion(sessionId, { summary, messages });
+    } catch (error) {
+      logger.error('Failed to process session idle', { sessionId, error: (error as Error).message });
+      agentOrchestrator.resolveCompletion(sessionId, { summary: 'Failed to retrieve messages', error: (error as Error).message });
+    }
+  });
+
   eventBus.on('tool:execute:before', async (input, output) => {
     const sessionId = input.sessionId || input.id || 'unknown';
     const toolName = input.toolName || input.name || 'unknown';
@@ -253,7 +279,7 @@ export const AgentRolePlugin = async (ctx: any) => {
   });
 
   console.log('   ✓ Event handlers registered');
-  console.log('   Events: session:created, message:updated, session:deleted, tool:execute:before, tool:execute:after');
+  console.log('   Events: session:created, message:updated, session:deleted, session:idle, tool:execute:before, tool:execute:after');
   console.log();
 
   console.log('════════════════════════════════════════════════════════════');

@@ -1,10 +1,12 @@
 /**
  * Agent Orchestrator
  * Manages agent lifecycle: spawn, interrupt, resume, terminate
+ * 支持异步事件驱动完成（promptAsync + session.idle hook）
  */
 
 import { Logger } from '../logger';
 import { WorkflowNode } from '../types';
+import { AgentRegistry } from '../agent-registry';
 
 export interface AgentState {
   session_id: string;
@@ -20,20 +22,38 @@ export interface AgentState {
   error?: string;
 }
 
+interface CompletionResolver {
+  resolve: (value: any) => void;
+  reject: (reason?: any) => void;
+  timeout: ReturnType<typeof setTimeout>;
+}
+
 export class AgentOrchestrator {
   private agents: Map<string, AgentState> = new Map();
+  private completionResolvers = new Map<string, CompletionResolver>();
 
-  constructor(private client: any, private logger: Logger) {}
+  constructor(
+    private client: any,
+    private logger: Logger,
+    private agentRegistry?: AgentRegistry
+  ) {}
 
   async spawnAgent(node: WorkflowNode, context: Record<string, any>): Promise<string> {
-    this.logger.info(`Spawning agent for node: ${node.id}`, { nodeId: node.id, agent: node.agent });
+    // Agent 降级：如果指定 agent 不存在，回退到 default
+    let agentId = node.agent;
+    if (this.agentRegistry && !this.agentRegistry.get(agentId)) {
+      this.logger.warn(`Agent ${agentId} not found, falling back to default`, { nodeId: node.id });
+      agentId = 'default';
+    }
+
+    this.logger.info(`Spawning agent for node: ${node.id}`, { nodeId: node.id, agent: agentId });
 
     try {
       // Create session via client.session.create
       const response = await this.client.session.create({
         body: {
           metadata: {
-            agent: node.agent,
+            agent: agentId,
             node_id: node.id,
             context: context
           }
@@ -46,7 +66,7 @@ export class AgentOrchestrator {
       const agentState: AgentState = {
         session_id: sessionId,
         node_id: node.id,
-        agent_id: node.agent,
+        agent_id: agentId,
         status: 'running',
         started_at: Date.now()
       };
@@ -64,10 +84,11 @@ export class AgentOrchestrator {
 4. 如果遇到困难，请记录错误信息
 5. 当前工作目录是: ${process.cwd()}`;
 
-      const promptResponse = await this.client.session.prompt({
+      // 使用异步 prompt，立即返回不阻塞
+      await this.client.session.promptAsync({
         path: { id: sessionId },
         body: {
-          noReply: false, // Wait for response
+          noReply: false,
           parts: [{
             type: 'text',
             text: fullPrompt
@@ -75,19 +96,10 @@ export class AgentOrchestrator {
         }
       });
 
-      // prompt() 返回意味着 Agent 已经完成响应
-      agentState.status = 'completed';
-      agentState.completed_at = Date.now();
-      agentState.output = promptResponse;
-
-      // 记录响应内容以便调试
-      const responseText = this.extractResponseText(promptResponse);
-      this.logger.info(`Agent task completed`, { 
+      this.logger.info(`Agent task dispatched asynchronously`, { 
         sessionId, 
         nodeId: node.id, 
-        taskLength: taskDescription.length,
-        duration: agentState.completed_at - agentState.started_at,
-        responsePreview: responseText?.substring(0, 200) || 'empty'
+        taskLength: taskDescription.length
       });
 
       return sessionId;
@@ -95,6 +107,111 @@ export class AgentOrchestrator {
       this.logger.error('Failed to spawn agent', { error, nodeId: node.id });
       throw error;
     }
+  }
+
+  /**
+   * 等待 Agent 完成
+   * 优先通过外部 hook（session.idle / message.updated）触发，
+   * 若未收到事件则启动轮询兜底（OpenCode 子 session 不一定会推送 idle 事件）
+   */
+  async waitForAgentCompletion(sessionId: string, timeoutMs = 600000): Promise<any> {
+    const agent = this.agents.get(sessionId);
+    if (!agent) {
+      throw new Error(`Agent not found: ${sessionId}`);
+    }
+
+    // 如果已经完成，直接返回
+    if (agent.status === 'completed') {
+      return agent.output;
+    }
+    if (agent.status === 'failed') {
+      throw new Error(`Agent execution failed: ${agent.error || 'Unknown error'}`);
+    }
+
+    return new Promise((resolve, reject) => {
+      const startTime = Date.now();
+      let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+      const cleanup = () => {
+        if (pollInterval) {
+          clearInterval(pollInterval);
+          pollInterval = null;
+        }
+      };
+
+      const timeout = setTimeout(() => {
+        cleanup();
+        this.completionResolvers.delete(sessionId);
+        agent.status = 'failed';
+        agent.error = 'Timeout waiting for agent completion';
+        agent.completed_at = Date.now();
+        reject(new Error(`Agent execution timeout: ${sessionId}`));
+      }, timeoutMs);
+
+      // 注册 resolver，供外部 hook 调用
+      this.completionResolvers.set(sessionId, {
+        resolve: (value: any) => {
+          clearTimeout(timeout);
+          cleanup();
+          resolve(value);
+        },
+        reject: (reason?: any) => {
+          clearTimeout(timeout);
+          cleanup();
+          reject(reason);
+        },
+        timeout
+      });
+
+      // 轮询兜底：每 5 秒检查一次 session 消息状态
+      pollInterval = setInterval(async () => {
+        try {
+          // 已超时或被 resolve 则停止
+          if (!this.completionResolvers.has(sessionId)) {
+            cleanup();
+            return;
+          }
+
+          const messages = await this.client.session.messages({
+            path: { id: sessionId },
+            query: { limit: 5 }
+          });
+
+          const msgData = messages.data || [];
+          const hasAssistantResponse = msgData.some(
+            (m: any) => m.info?.role === 'assistant' || m.role === 'assistant'
+          );
+
+          if (hasAssistantResponse) {
+            this.logger.info(`Poll detected agent completion`, { sessionId, elapsed: Date.now() - startTime });
+            const summary = this.extractSummaryFromMessages(msgData);
+            this.resolveCompletion(sessionId, { summary, messages: msgData });
+          }
+        } catch (error) {
+          this.logger.debug(`Poll check failed for session`, { sessionId, error: (error as Error).message });
+        }
+      }, 5000);
+    });
+  }
+
+  /**
+   * 由外部 hook（如 session.idle）调用，标记 Agent 已完成
+   */
+  resolveCompletion(sessionId: string, output: any): void {
+    const resolver = this.completionResolvers.get(sessionId);
+    if (resolver) {
+      clearTimeout(resolver.timeout);
+      resolver.resolve(output);
+      this.completionResolvers.delete(sessionId);
+    }
+    this.markCompleted(sessionId, output);
+  }
+
+  /**
+   * 检查指定 session 是否正在等待完成
+   */
+  hasPendingAgent(sessionId: string): boolean {
+    return this.completionResolvers.has(sessionId);
   }
 
   async interruptAgent(sessionId: string): Promise<void> {
@@ -183,6 +300,14 @@ export class AgentOrchestrator {
     }
 
     try {
+      // 如果有等待中的 promise，先 reject
+      const resolver = this.completionResolvers.get(sessionId);
+      if (resolver) {
+        clearTimeout(resolver.timeout);
+        resolver.reject(new Error(`Agent terminated: ${sessionId}`));
+        this.completionResolvers.delete(sessionId);
+      }
+
       // Mark as failed
       agent.status = 'failed';
       agent.completed_at = Date.now();
@@ -227,6 +352,26 @@ export class AgentOrchestrator {
     if (response.content) return response.content;
     if (response.text) return response.text;
     return JSON.stringify(response).substring(0, 500);
+  }
+
+  /**
+   * 从消息历史中生成摘要（取最近一条 assistant 消息）
+   */
+  extractSummaryFromMessages(messages: any[]): string {
+    if (!messages || messages.length === 0) return '';
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      if (msg.info?.role === 'assistant' || msg.role === 'assistant') {
+        const parts = msg.parts || [];
+        const texts = parts.filter((p: any) => p.type === 'text').map((p: any) => p.text);
+        if (texts.length > 0) {
+          return texts.join('\n').substring(0, 1000);
+        }
+        if (msg.info?.content) return msg.info.content.substring(0, 1000);
+        if (msg.content) return msg.content.substring(0, 1000);
+      }
+    }
+    return '';
   }
 
   markFailed(sessionId: string, error: string): void {
@@ -289,6 +434,6 @@ export class AgentOrchestrator {
   }
 }
 
-export function createAgentOrchestrator(client: any, logger: Logger): AgentOrchestrator {
-  return new AgentOrchestrator(client, logger);
+export function createAgentOrchestrator(client: any, logger: Logger, agentRegistry?: AgentRegistry): AgentOrchestrator {
+  return new AgentOrchestrator(client, logger, agentRegistry);
 }

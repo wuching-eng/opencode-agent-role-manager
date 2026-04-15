@@ -181,8 +181,7 @@ export class WorkflowExecutor {
     this.logger.debug('Task description built', { nodeId, descriptionLength: taskDescription.length });
 
     try {
-      // 启动Agent执行任务
-      // 重要：session.prompt() 是阻塞调用，返回时 Agent 已经完成响应
+      // 启动Agent执行任务（异步非阻塞）
       const sessionId = await this.agentOrchestrator.spawnAgent(
         {
           ...node,
@@ -193,11 +192,16 @@ export class WorkflowExecutor {
         workflowContext
       );
 
+      // 等待 Agent 完成（事件驱动，通过 session.idle hook 触发）
+      const timeout = (node as any).timeout ? (node as any).timeout * 1000 : 600000;
+      const result = await this.agentOrchestrator.waitForAgentCompletion(sessionId, timeout);
+
       this.logger.info('Agent task completed for node', { 
         instanceId: state.instanceId, 
         nodeId, 
         sessionId,
-        agent: node.agent
+        agent: node.agent,
+        hasResult: !!result
       });
 
       // 更新节点状态为完成

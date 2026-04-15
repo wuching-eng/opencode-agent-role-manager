@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>欢迎来到我们的企业网站</title>
+    <title>企业网站</title>
     <style>
         * {
             margin: 0;
@@ -11,240 +11,161 @@
             box-sizing: border-box;
         }
 
-        :root {
-            --primary-color: #2563eb;
-            --secondary-color: #1e40af;
-            --accent-color: #f59e0b;
-            --text-dark: #1f2937;
-            --text-light: #6b7280;
-            --bg-light: #f9fafb;
-            --white: #ffffff;
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
         }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            line-height: 1.6;
-            color: var(--text-dark);
-            background: var(--bg-light);
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
 
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 0 20px;
-        }
-
-        header {
-            background: var(--white);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-            position: sticky;
-            top: 0;
-            z-index: 100;
+            padding: 0 1rem;
         }
 
         nav {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 1rem 0;
         }
 
         .logo {
             font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--primary-color);
-            text-decoration: none;
+            font-weight: bold;
         }
 
         .nav-links {
             display: flex;
+            gap: 1.5rem;
             list-style: none;
-            gap: 2rem;
         }
 
         .nav-links a {
+            color: white;
             text-decoration: none;
-            color: var(--text-dark);
-            font-weight: 500;
-            transition: color 0.3s;
+            transition: opacity 0.3s;
         }
 
         .nav-links a:hover {
-            color: var(--primary-color);
+            opacity: 0.8;
+        }
+
+        main {
+            padding: 2rem 1rem;
         }
 
         .hero {
-            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
-            color: var(--white);
-            padding: 5rem 0;
             text-align: center;
+            padding: 3rem 1rem;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
 
         .hero h1 {
-            font-size: 3rem;
-            margin-bottom: 1.5rem;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: #333;
         }
 
         .hero p {
-            font-size: 1.25rem;
-            margin-bottom: 2rem;
-            opacity: 0.9;
+            font-size: 1.1rem;
+            color: #666;
+            max-width: 600px;
+            margin: 0 auto 1.5rem;
         }
 
         .btn {
             display: inline-block;
             padding: 0.75rem 2rem;
-            background: var(--accent-color);
-            color: var(--white);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
             text-decoration: none;
-            border-radius: 8px;
-            font-weight: 600;
+            border-radius: 4px;
             transition: transform 0.3s, box-shadow 0.3s;
         }
 
         .btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
         }
 
         .features {
-            padding: 4rem 0;
-        }
-
-        .features-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
             margin-top: 2rem;
         }
 
         .feature-card {
-            background: var(--white);
+            background: white;
             padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
             transition: transform 0.3s;
         }
 
         .feature-card:hover {
-            transform: translateY(-5px);
-        }
-
-        .feature-icon {
-            font-size: 3rem;
-            margin-bottom: 1rem;
+            transform: translateY(-4px);
         }
 
         .feature-card h3 {
             margin-bottom: 0.5rem;
-            color: var(--text-dark);
+            color: #333;
         }
 
         .feature-card p {
-            color: var(--text-light);
-        }
-
-        .about {
-            background: var(--white);
-            padding: 4rem 0;
-        }
-
-        .about-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 4rem;
-            align-items: center;
-        }
-
-        .about-text h2 {
-            font-size: 2rem;
-            margin-bottom: 1rem;
-            color: var(--text-dark);
-        }
-
-        .about-text p {
-            color: var(--text-light);
-            margin-bottom: 1.5rem;
-        }
-
-        .about-image {
-            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
-            height: 300px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 5rem;
-        }
-
-        .contact {
-            padding: 4rem 0;
-        }
-
-        .contact-form {
-            max-width: 600px;
-            margin: 2rem auto 0;
-            background: var(--white);
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-        }
-
-        .form-group {
-            margin-bottom: 1.5rem;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-
-        .form-group input,
-        .form-group textarea {
-            width: 100%;
-            padding: 0.75rem;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            font-size: 1rem;
-            transition: border-color 0.3s;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus {
-            outline: none;
-            border-color: var(--primary-color);
-        }
-
-        .form-group textarea {
-            min-height: 120px;
-            resize: vertical;
+            color: #666;
         }
 
         footer {
-            background: var(--text-dark);
-            color: var(--white);
-            padding: 2rem 0;
+            background: #333;
+            color: white;
             text-align: center;
+            padding: 1.5rem;
+            margin-top: 3rem;
         }
 
         @media (max-width: 768px) {
-            .hero h1 {
-                font-size: 2rem;
-            }
-
             .nav-links {
                 display: none;
             }
 
-            .about-content {
-                grid-template-columns: 1fr;
+            .hero h1 {
+                font-size: 1.5rem;
             }
 
-            .about-image {
-                order: -1;
-                height: 200px;
+            .hero p {
+                font-size: 1rem;
+            }
+
+            main {
+                padding: 1rem 0.5rem;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 0 0.5rem;
+            }
+
+            .hero {
+                padding: 2rem 1rem;
             }
         }
     </style>
@@ -253,89 +174,45 @@
     <header>
         <div class="container">
             <nav>
-                <a href="#" class="logo">企业官网</a>
+                <div class="logo">企业官网</div>
                 <ul class="nav-links">
-                    <li><a href="#home">首页</a></li>
-                    <li><a href="#features">特色</a></li>
-                    <li><a href="#about">关于</a></li>
-                    <li><a href="#contact">联系</a></li>
+                    <li><a href="#">首页</a></li>
+                    <li><a href="#">关于</a></li>
+                    <li><a href="#">服务</a></li>
+                    <li><a href="#">联系</a></li>
                 </ul>
             </nav>
         </div>
     </header>
 
-    <section class="hero" id="home">
+    <main>
         <div class="container">
-            <h1>打造卓越的数字体验</h1>
-            <p>我们致力于为客户提供最优质的服务和解决方案</p>
-            <a href="#contact" class="btn">立即咨询</a>
-        </div>
-    </section>
+            <section class="hero">
+                <h1>欢迎访问我们的企业网站</h1>
+                <p>我们致力于为您提供最优质的产品和服务，帮助您的业务实现数字化转型</p>
+                <a href="#" class="btn">了解更多</a>
+            </section>
 
-    <section class="features" id="features">
-        <div class="container">
-            <h2 style="text-align: center; font-size: 2rem;">我们的优势</h2>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <div class="feature-icon">🚀</div>
-                    <h3>高效快速</h3>
-                    <p>采用最新的技术栈，确保项目快速交付</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">💎</div>
-                    <h3>品质保证</h3>
-                    <p>严格的质量把控，确保每个细节完美</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🔒</div>
-                    <h3>安全可靠</h3>
-                    <p>企业级安全标准，保护您的数据安全</p>
-                </div>
-            </div>
+            <section class="features">
+                <article class="feature-card">
+                    <h3>专业服务</h3>
+                    <p>提供全方位的技术解决方案，满足不同行业客户的需求</p>
+                </article>
+                <article class="feature-card">
+                    <h3>创新技术</h3>
+                    <p>紧跟技术发展趋势，为您提供最前沿的解决方案</p>
+                </article>
+                <article class="feature-card">
+                    <h3>客户至上</h3>
+                    <p>以客户需求为导向，提供个性化的服务体验</p>
+                </article>
+            </section>
         </div>
-    </section>
-
-    <section class="about" id="about">
-        <div class="container">
-            <div class="about-content">
-                <div class="about-text">
-                    <h2>关于我们的公司</h2>
-                    <p>我们是一家专注于技术创新和服务的企业。自成立以来，始终坚持以客户需求为导向，不断追求卓越。</p>
-                    <p>团队由经验丰富的专业人士组成，涵盖技术、设计、运营等多个领域。我们相信，通过持续创新和优质服务，能够为客户创造更大的价值。</p>
-                    <a href="#" class="btn">了解更多</a>
-                </div>
-                <div class="about-image">🏢</div>
-            </div>
-        </div>
-    </section>
-
-    <section class="contact" id="contact">
-        <div class="container">
-            <h2 style="text-align: center; font-size: 2rem;">联系我们</h2>
-            <p style="text-align: center; color: var(--text-light);">填写以下表单，我们会尽快与您联系</p>
-            <div class="contact-form">
-                <form>
-                    <div class="form-group">
-                        <label for="name">姓名</label>
-                        <input type="text" id="name" name="name" placeholder="请输入您的姓名" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="email">邮箱</label>
-                        <input type="email" id="email" name="email" placeholder="请输入您的邮箱" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="message">留言</label>
-                        <textarea id="message" name="message" placeholder="请输入您的留言" required></textarea>
-                    </div>
-                    <button type="submit" class="btn" style="width: 100%; border: none; cursor: pointer;">提交</button>
-                </form>
-            </div>
-        </div>
-    </section>
+    </main>
 
     <footer>
         <div class="container">
-            <p>&copy; 2024 企业官网. All rights reserved.</p>
+            <p>&copy; 2026 企业官网. All rights reserved.</p>
         </div>
     </footer>
 </body>

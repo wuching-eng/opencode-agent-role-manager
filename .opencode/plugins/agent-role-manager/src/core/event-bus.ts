@@ -9,6 +9,8 @@ export type EventName =
   | 'session:created'
   | 'message:updated'
   | 'session:deleted'
+  | 'session:idle'
+  | 'session:status'
   | 'tool:execute:before'
   | 'tool:execute:after';
 

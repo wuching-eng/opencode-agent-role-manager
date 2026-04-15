@@ -109,7 +109,7 @@ export class OpenCodeClient {
   }
 
   /**
-   * 发送提示词到 Session
+   * 发送提示词到 Session（阻塞等待响应）
    */
   async prompt(sessionId: string, options: PromptOptions): Promise<void> {
     try {
@@ -129,6 +129,49 @@ export class OpenCodeClient {
     } catch (error) {
       this.logger.error('Failed to send prompt', { sessionId, error: (error as Error).message });
       throw error;
+    }
+  }
+
+  /**
+   * 异步发送提示词到 Session（立即返回，不等待响应）
+   */
+  async promptAsync(sessionId: string, options: PromptOptions): Promise<void> {
+    try {
+      this.logger.debug('Sending async prompt', { 
+        sessionId, 
+        noReply: options.noReply,
+        contentLength: options.parts[0]?.text?.length 
+      });
+
+      await this.client.session.promptAsync({
+        path: { id: sessionId },
+        body: {
+          noReply: options.noReply,
+          parts: options.parts
+        }
+      });
+    } catch (error) {
+      this.logger.error('Failed to send async prompt', { sessionId, error: (error as Error).message });
+      throw error;
+    }
+  }
+
+  /**
+   * 获取 Session 的消息历史
+   */
+  async getMessages(sessionId: string, limit = 10): Promise<any[]> {
+    try {
+      this.logger.debug('Getting session messages', { sessionId, limit });
+
+      const result = await this.client.session.messages({
+        path: { id: sessionId },
+        query: { limit }
+      });
+
+      return result.data || [];
+    } catch (error) {
+      this.logger.error('Failed to get messages', { sessionId, error: (error as Error).message });
+      return [];
     }
   }
 

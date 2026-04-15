@@ -12,11 +12,20 @@ describe('AgentOrchestrator', () => {
   let client: ReturnType<typeof createMockClient>;
   let logger: ReturnType<typeof createMockLogger>;
   let orchestrator: AgentOrchestrator;
+  let mockRegistry: any;
 
   beforeEach(() => {
     client = createMockClient();
     logger = createMockLogger();
-    orchestrator = new AgentOrchestrator(client as any, logger as any);
+    mockRegistry = {
+      get: vi.fn((id: string) => {
+        if (id === 'agent-a' || id === 'default') {
+          return { id, name: id };
+        }
+        return undefined;
+      })
+    };
+    orchestrator = new AgentOrchestrator(client as any, logger as any, mockRegistry);
   });
 
   describe('spawnAgent', () => {
@@ -41,7 +50,7 @@ describe('AgentOrchestrator', () => {
           })
         })
       });
-      expect(client.session.prompt).toHaveBeenCalledWith({
+      expect(client.session.promptAsync).toHaveBeenCalledWith({
         path: { id: sessionId },
         body: expect.objectContaining({
           parts: expect.arrayContaining([
@@ -53,13 +62,13 @@ describe('AgentOrchestrator', () => {
         })
       });
       
-      // Verify agent state tracking
+      // Verify agent state tracking - now running (async)
       const state = orchestrator.getAgentState(sessionId);
       expect(state).toBeDefined();
       expect(state!.session_id).toBe(sessionId);
       expect(state!.node_id).toBe('node-1');
       expect(state!.agent_id).toBe('agent-a');
-      expect(state!.status).toBe('completed');
+      expect(state!.status).toBe('running');
       expect(state!.started_at).toBeGreaterThan(0);
     });
 
@@ -78,35 +87,72 @@ describe('AgentOrchestrator', () => {
       );
     });
 
-    it('should mark agent as completed when prompt returns', async () => {
+    it('should fallback to default agent when specified agent not found', async () => {
       const node: WorkflowNode = {
         id: 'node-1',
-        agent: 'agent-a'
+        agent: 'nonexistent-agent'
       };
 
       const sessionId = await orchestrator.spawnAgent(node, {});
 
       const state = orchestrator.getAgentState(sessionId);
       expect(state).toBeDefined();
-      expect(state!.status).toBe('completed');
-      expect(state!.completed_at).toBeGreaterThan(0);
-      expect(state!.output).toBeDefined();
+      expect(state!.agent_id).toBe('default');
+      expect(state!.status).toBe('running');
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Agent nonexistent-agent not found, falling back to default',
+        expect.any(Object)
+      );
+    });
+  });
+
+  describe('waitForAgentCompletion', () => {
+    it('should resolve when completion is triggered', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+
+      // Simulate async completion after a short delay
+      setTimeout(() => {
+        orchestrator.resolveCompletion(sessionId, { summary: 'done' });
+      }, 50);
+
+      const result = await orchestrator.waitForAgentCompletion(sessionId, 5000);
+      expect(result).toEqual({ summary: 'done' });
+      expect(orchestrator.getAgentState(sessionId)!.status).toBe('completed');
+    });
+
+    it('should timeout if no completion triggered', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+
+      // mock messages so polling never finds assistant response
+      client.session.messages = vi.fn().mockResolvedValue({ data: [] });
+
+      await expect(
+        orchestrator.waitForAgentCompletion(sessionId, 2000)
+      ).rejects.toThrow('Agent execution timeout');
+
+      expect(orchestrator.getAgentState(sessionId)!.status).toBe('failed');
+    });
+
+    it('should return immediately if already completed', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+      orchestrator.resolveCompletion(sessionId, { summary: 'early' });
+
+      const result = await orchestrator.waitForAgentCompletion(sessionId);
+      expect(result).toEqual({ summary: 'early' });
     });
   });
 
   describe('interruptAgent', () => {
     it('should interrupt agent and save context', async () => {
-      // First spawn an agent
       const node: WorkflowNode = {
         id: 'node-1',
         agent: 'agent-a'
       };
       const context = { progress: 50, data: 'partial' };
       const sessionId = await orchestrator.spawnAgent(node, context);
-      
-      // Reset status to running for interrupt test (spawnAgent marks it completed)
-      const agentState = orchestrator.getAgentState(sessionId)!;
-      agentState.status = 'running';
       
       // Mock the session.get to return current context
       client.session.get = vi.fn().mockResolvedValue({
@@ -140,7 +186,7 @@ describe('AgentOrchestrator', () => {
       const sessionId = await orchestrator.spawnAgent(node, {});
       
       // Mark as completed first
-      orchestrator.markCompleted(sessionId, 'done');
+      orchestrator.resolveCompletion(sessionId, 'done');
       
       await expect(orchestrator.interruptAgent(sessionId)).rejects.toThrow('Agent is not running');
     });
@@ -148,17 +194,12 @@ describe('AgentOrchestrator', () => {
 
   describe('resumeAgent', () => {
     it('should resume interrupted agent', async () => {
-      // First spawn and interrupt an agent
       const node: WorkflowNode = {
         id: 'node-1',
         agent: 'agent-a'
       };
       const savedContext = { progress: 50, data: 'partial' };
       const sessionId = await orchestrator.spawnAgent(node, {});
-      
-      // Reset status to running for interrupt test (spawnAgent marks it completed)
-      const agentState = orchestrator.getAgentState(sessionId)!;
-      agentState.status = 'running';
       
       // Manually set up interrupted state with saved context
       client.session.get = vi.fn().mockResolvedValue({
@@ -315,10 +356,58 @@ describe('AgentOrchestrator', () => {
     });
   });
 
+  describe('hasPendingAgent', () => {
+    it('should return true for pending agent', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+      expect(orchestrator.hasPendingAgent(sessionId)).toBe(false); // no waitForAgentCompletion called yet
+    });
+
+    it('should return true after waitForAgentCompletion called', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+      const waitPromise = orchestrator.waitForAgentCompletion(sessionId, 10000);
+      expect(orchestrator.hasPendingAgent(sessionId)).toBe(true);
+      orchestrator.resolveCompletion(sessionId, 'done');
+      await waitPromise;
+      expect(orchestrator.hasPendingAgent(sessionId)).toBe(false);
+    });
+  });
+
   describe('createAgentOrchestrator', () => {
     it('should create orchestrator instance', () => {
       const instance = createAgentOrchestrator(client as any, logger as any);
       expect(instance).toBeInstanceOf(AgentOrchestrator);
+    });
+
+    it('should create orchestrator with agent registry', () => {
+      const instance = createAgentOrchestrator(client as any, logger as any, mockRegistry);
+      expect(instance).toBeInstanceOf(AgentOrchestrator);
+    });
+  });
+
+  describe('extractSummaryFromMessages', () => {
+    it('should extract text from last assistant message', () => {
+      const messages = [
+        { info: { role: 'user' }, parts: [{ type: 'text', text: 'hi' }] },
+        { info: { role: 'assistant' }, parts: [{ type: 'text', text: 'hello there' }] }
+      ];
+      const result = orchestrator.extractSummaryFromMessages(messages);
+      expect(result).toBe('hello there');
+    });
+
+    it('should handle role field directly', () => {
+      const messages = [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'done' }
+      ];
+      const result = orchestrator.extractSummaryFromMessages(messages);
+      expect(result).toBe('done');
+    });
+
+    it('should return empty string for empty messages', () => {
+      expect(orchestrator.extractSummaryFromMessages([])).toBe('');
+      expect(orchestrator.extractSummaryFromMessages(null as any)).toBe('');
     });
   });
 

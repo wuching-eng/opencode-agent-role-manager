@@ -7,32 +7,24 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <header class="header">
-    <div class="container">
+  <header>
+    <nav class="container">
       <a href="index.html" class="logo">ABC公司</a>
-      <nav>
-        <ul class="nav-links">
-          <li><a href="index.html" class="active">首页</a></li>
-          <li><a href="about.html">关于我们</a></li>
-          <li><a href="contact.html">联系方式</a></li>
-        </ul>
-      </nav>
-      <button class="menu-toggle" aria-label="菜单">
+      <div class="menu-toggle">
         <span></span>
         <span></span>
         <span></span>
-      </button>
-    </div>
+      </div>
+      <ul class="nav-links">
+        <li><a href="index.html">首页</a></li>
+        <li><a href="about.html">关于我们</a></li>
+        <li><a href="contact.html">联系方式</a></li>
+      </ul>
+    </nav>
   </header>
-
-  <div class="mobile-menu">
-    <a href="index.html">首页</a>
-    <a href="about.html">关于我们</a>
-    <a href="contact.html">联系方式</a>
-  </div>
 
   <section class="hero">
     <div class="hero-content">
@@ -42,46 +34,38 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="services">
     <div class="container">
-      <h2 class="section-title">我们的服务优势</h2>
+      <h2>我们的服务</h2>
       <div class="services-grid">
         <div class="service-card">
-          <div class="service-icon">&#9881;</div>
-          <h3>技术创新</h3>
-          <p>采用前沿技术，为企业提供高效、智能的解决方案</p>
+          <div class="service-icon">💼</div>
+          <h3>企业咨询</h3>
+          <p>专业的企业管理咨询服务，帮助企业优化流程、提升效率</p>
         </div>
         <div class="service-card">
-          <div class="service-icon">&#9733;</div>
-          <h3>品质保证</h3>
-          <p>严格的质量管控，确保每一项服务都达到最高标准</p>
+          <div class="service-icon">📊</div>
+          <h3>数据分析</h3>
+          <p>基于大数据为企业提供精准的市场分析和决策支持</p>
         </div>
         <div class="service-card">
-          <div class="service-icon">&#9825;</div>
-          <h3>专业团队</h3>
-          <p>资深专家团队，提供全方位的技术支持和服务</p>
+          <div class="service-icon">🚀</div>
+          <h3>数字化转型</h3>
+          <p>帮助企业实现数字化转型，提升核心竞争力</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section about-preview">
+  <section class="about-preview">
     <div class="container">
-      <div class="about-preview-content">
-        <div>
-          <h2>关于ABC公司</h2>
-          <p>ABC公司成立于2007年，专注于为企业提供创新的数字化解决方案。我们致力于帮助客户在快速变化的市场环境中保持竞争力，通过技术赋能实现业务增长。</p>
-          <br>
-          <a href="about.html" class="btn">了解更多</a>
-        </div>
-        <div>
-          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'%3E%3Crect fill='%231a365d' width='400' height='300'/%3E%3Ctext x='200' y='150' fill='%23fff' font-family='sans-serif' font-size='24' text-anchor='middle' dy='.3em'%3E企业形象%3C/text%3E%3C/svg%3E" alt="企业形象" style="width:100%; border-radius:8px;">
-        </div>
-      </div>
+      <h2>关于ABC公司</h2>
+      <p>ABC公司成立于2007年，专注于为企业提供全方位的解决方案。我们拥有一支经验丰富的专业团队，致力于帮助客户实现业务增长和数字化转型。</p>
+      <a href="about.html" class="btn-outline">了解更多</a>
     </div>
   </section>
 
-  <footer class="footer">
+  <footer>
     <div class="container">
       <p>&copy; 2026 ABC公司 版权所有</p>
       <div class="social-links">
@@ -91,14 +75,5 @@
       </div>
     </div>
   </footer>
-
-  <script>
-    const menuToggle = document.querySelector('.menu-toggle');
-    const mobileMenu = document.querySelector('.mobile-menu');
-    
-    menuToggle.addEventListener('click', () => {
-      mobileMenu.classList.toggle('active');
-    });
-  </script>
 </body>
 </html>

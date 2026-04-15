@@ -53,7 +53,8 @@ describe('Regression Tests - Architecture Integrity', () => {
       const requiredFiles = [
         'core/opencode-client.ts',
         'core/session-manager.ts',
-        'core/event-bus.ts'
+        'core/event-bus.ts',
+        'core/session-monitor.ts'
       ];
       
       for (const file of requiredFiles) {
@@ -230,13 +231,13 @@ describe('Regression Tests - Architecture Integrity', () => {
       expect(content).toContain('AgentRoleDiagnosticTool');
     });
     
-    it('should register all 13 tools in index.ts', () => {
+    it('should register all 14 tools in index.ts', () => {
       const indexPath = join(__dirname, '../../index.ts');
       const content = readFileSync(indexPath, 'utf-8');
       
-      // 统计 new ToolClass 的调用次数 (5 original + 8 workflow tools)
+      // 统计 new ToolClass 的调用次数 (5 original + 9 workflow tools)
       const toolInstances = content.match(/new \w+Tool/g) || [];
-      expect(toolInstances.length).toBe(13);
+      expect(toolInstances.length).toBe(14);
     });
   });
 
@@ -289,7 +290,8 @@ describe('Workflow Regression Tests', () => {
       'workflow/workflow-loader.ts',
       'workflow/workflow-persistence.ts',
       'workflow/workflow-visualizer.ts',
-      'workflow/agent-orchestrator.ts'
+      'workflow/agent-orchestrator.ts',
+      'workflow/workflow-executor.ts'
     ];
 
     for (const file of requiredFiles) {
@@ -306,7 +308,8 @@ describe('Workflow Regression Tests', () => {
       'tools/implementations/get-workflow-status.tool.ts',
       'tools/implementations/visualize-workflow.tool.ts',
       'tools/implementations/interrupt-agent.tool.ts',
-      'tools/implementations/resume-agent.tool.ts'
+      'tools/implementations/resume-agent.tool.ts',
+      'tools/implementations/list-active-sessions.tool.ts'
     ];
 
     for (const file of requiredTools) {

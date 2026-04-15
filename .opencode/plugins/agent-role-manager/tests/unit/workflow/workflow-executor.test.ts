@@ -45,6 +45,7 @@ describe('WorkflowExecutor', () => {
     // Create mock orchestrator
     mockOrchestrator = {
       spawnAgent: vi.fn().mockResolvedValue('session-123'),
+      waitForAgentCompletion: vi.fn().mockResolvedValue({ summary: 'done' }),
       getAgentState: vi.fn().mockReturnValue({
         status: 'completed',
         started_at: Date.now(),

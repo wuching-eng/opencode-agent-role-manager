@@ -1,14 +1,20 @@
 {
-  "name": "enterprise-api",
+  "name": "enterprise-website",
   "version": "1.0.0",
-  "description": "企业网站后端API服务",
-  "main": "src/index.js",
+  "description": "简单静态企业网站",
+  "main": "server.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "node src/index.js"
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "echo \"No tests configured\""
   },
+  "keywords": [
+    "enterprise",
+    "website"
+  ],
+  "author": "",
+  "license": "ISC",
   "dependencies": {
-    "express": "^4.18.2",
-    "cors": "^2.8.5"
+    "express": "^4.18.2"
   }
 }

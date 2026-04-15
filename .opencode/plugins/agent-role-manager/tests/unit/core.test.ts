@@ -19,7 +19,9 @@ describe('Core Layer', () => {
         get: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
-        prompt: vi.fn()
+        prompt: vi.fn(),
+        promptAsync: vi.fn(),
+        messages: vi.fn()
       },
       app: {
         log: vi.fn()
@@ -66,6 +68,50 @@ describe('Core Layer', () => {
       const session = await client.getSession('test-1');
 
       expect(session).toBeNull();
+    });
+
+    it('should send async prompt', async () => {
+      mockClient.session.promptAsync.mockResolvedValue({ status: 204 });
+
+      const client = createOpenCodeClient(mockClient, logger);
+      await client.promptAsync('session-1', {
+        noReply: false,
+        parts: [{ type: 'text', text: 'hello async' }]
+      });
+
+      expect(mockClient.session.promptAsync).toHaveBeenCalledWith({
+        path: { id: 'session-1' },
+        body: {
+          noReply: false,
+          parts: [{ type: 'text', text: 'hello async' }]
+        }
+      });
+    });
+
+    it('should get session messages', async () => {
+      const messages = [
+        { info: { role: 'user' }, parts: [{ type: 'text', text: 'hi' }] },
+        { info: { role: 'assistant' }, parts: [{ type: 'text', text: 'hello' }] }
+      ];
+      mockClient.session.messages.mockResolvedValue({ data: messages });
+
+      const client = createOpenCodeClient(mockClient, logger);
+      const result = await client.getMessages('session-1', 5);
+
+      expect(result).toEqual(messages);
+      expect(mockClient.session.messages).toHaveBeenCalledWith({
+        path: { id: 'session-1' },
+        query: { limit: 5 }
+      });
+    });
+
+    it('should return empty array when getMessages fails', async () => {
+      mockClient.session.messages.mockRejectedValue(new Error('Not found'));
+
+      const client = createOpenCodeClient(mockClient, logger);
+      const result = await client.getMessages('session-1');
+
+      expect(result).toEqual([]);
     });
   });
 

@@ -56,6 +56,30 @@ export function createMockClient() {
         });
         return { data: { success: true } };
       }),
+
+      promptAsync: vi.fn(async ({ path, body }: { path: { id: string }; body: any }) => {
+        const session = sessions.get(path.id);
+        if (!session.messages) session.messages = [];
+        session.messages.push({
+          role: 'user',
+          content: body.parts?.[0]?.text || '',
+          noReply: body.noReply
+        });
+        // Simulate async - just return accepted
+        return { status: 204 };
+      }),
+
+      messages: vi.fn(async ({ path, query }: { path: { id: string }; query?: { limit?: number } }) => {
+        const session = sessions.get(path.id);
+        const msgs = session?.messages || [];
+        const limit = query?.limit || 10;
+        return {
+          data: msgs.slice(-limit).map((m: any, idx: number) => ({
+            info: { role: m.role, id: `msg-${idx}` },
+            parts: [{ type: 'text', text: m.content }]
+          }))
+        };
+      }),
       
       delete: vi.fn(async ({ path }: { path: { id: string } }) => {
         sessions.delete(path.id);
