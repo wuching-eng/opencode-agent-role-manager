@@ -18,7 +18,7 @@ describe('Core Layer', () => {
       session: {
         get: vi.fn(),
         create: vi.fn(),
-        update: vi.fn(),
+        update: vi.fn().mockResolvedValue({ data: {} }),
         prompt: vi.fn(),
         promptAsync: vi.fn(),
         messages: vi.fn()
