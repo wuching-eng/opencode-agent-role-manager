@@ -8,35 +8,35 @@
       "id": "preprocessor",
       "agent": "default",
       "action": "preprocess",
-      "description": "预处理任务：\\n1. 读取上下文中的 input_file（小说路径）和 output_dir。\\n2. 调用 preprocess_novel 工具，参数为 {input_file, output_dir, batch_size（默认30）}。\\n3. 确认工具返回成功且 batch-manifest.json 已生成。\\n4. 若失败，报告具体错误并停止。"
+      "description": "预处理任务：\\n1. 小说路径为：{{input_file}}\\n2. 输出目录为：{{output_dir}}\\n3. batch_size = {{batch_size}}（若未提供则默认30）\\n4. 调用 preprocess_novel 工具，参数必须精确为：\\n   { input_file: '{{input_file}}', output_dir: '{{output_dir}}', batch_size: {{batch_size}} }\\n5. 确认工具返回成功且 {{output_dir}}/batch-manifest.json 已生成。\\n6. 若失败，报告具体错误并停止。"
     },
     {
       "id": "chapter_parser",
       "agent": "novel-chapter-parser",
       "action": "parse_batch",
       "dependencies": ["preprocessor"],
-      "description": "批次章节解析任务：\\n1. 读取 output_dir/batch-manifest.json。\\n2. 获取 current_batch 对应的 batch-XX.txt 文件。\\n3. 解析该 batch 中的所有章节，提取人物、地点、物品、事件。\\n4. 将结果追加到 output_dir/01-chapter-parsed.json（若已存在则读取后 append 新章节，再写回）。\\n5. current_batch += 1，更新 manifest 文件。\\n6. 输出摘要，必须包含 `已处理 batch X/Y` 字样。\\n\\nJSON Schema:\\n{\\n  \\\"chapters\\\": [\\n    {\\n      \\\"chapter_number\\\": 1,\\n      \\\"title\\\": \\\"\\\",\\n      \\\"summary\\\": \\\"\\\",\\n      \\\"entities\\\": {\\n        \\\"characters\\\": [{\\\"name\\\": \\\"\\\", \\\"aliases\\\": [], \\\"description\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"locations\\\": [{\\\"name\\\": \\\"\\\", \\\"description\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"items\\\": [{\\\"name\\\": \\\"\\\", \\\"description\\\": \\\"\\\", \\\"owner\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"events\\\": [{\\\"name\\\": \\\"\\\", \\\"time\\\": \\\"\\\", \\\"participants\\\": [], \\\"description\\\": \\\"\\\"}]\\n      }\\n    }\\n  ]\\n}\\n要求：输出严格合法 JSON，不要 markdown 代码块。"
+      "description": "批次章节解析任务：\\n1. 读取 {{output_dir}}/batch-manifest.json。\\n2. 获取 current_batch 对应的 batch-XX.txt 文件路径（在 {{output_dir}} 下）。\\n3. 解析该 batch 中的所有章节，提取人物、地点、物品、事件。\\n4. 将结果追加到 {{output_dir}}/01-chapter-parsed.json（若已存在则读取后 append 新章节，再写回）。\\n5. current_batch += 1，更新 {{output_dir}}/batch-manifest.json 文件。\\n6. 输出摘要，必须包含 `已处理 batch X/Y` 字样。\\n\\nJSON Schema:\\n{\\n  \\\"chapters\\\": [\\n    {\\n      \\\"chapter_number\\\": 1,\\n      \\\"title\\\": \\\"\\\",\\n      \\\"summary\\\": \\\"\\\",\\n      \\\"entities\\\": {\\n        \\\"characters\\\": [{\\\"name\\\": \\\"\\\", \\\"aliases\\\": [], \\\"description\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"locations\\\": [{\\\"name\\\": \\\"\\\", \\\"description\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"items\\\": [{\\\"name\\\": \\\"\\\", \\\"description\\\": \\\"\\\", \\\"owner\\\": \\\"\\\", \\\"first_appearance_chapter\\\": 1}],\\n        \\\"events\\\": [{\\\"name\\\": \\\"\\\", \\\"time\\\": \\\"\\\", \\\"participants\\\": [], \\\"description\\\": \\\"\\\"}]\\n      }\\n    }\\n  ]\\n}\\n要求：输出严格合法 JSON，不要 markdown 代码块。"
     },
     {
       "id": "batch_gate",
       "agent": "default",
       "action": "check_progress",
       "dependencies": ["chapter_parser"],
-      "description": "批次进度检查任务：\\n1. 读取 output_dir/batch-manifest.json。\\n2. 若 current_batch < total_batches，严格回复 `STATUS: MORE_BATCHES_REMAINING`（全大写，不要其他内容）。\\n3. 若 current_batch >= total_batches，严格回复 `STATUS: ALL_BATCHES_DONE`（全大写，不要其他内容）。"
+      "description": "批次进度检查任务：\\n1. 读取 {{output_dir}}/batch-manifest.json。\\n2. 若 current_batch < total_batches，严格回复 `STATUS: MORE_BATCHES_REMAINING`（全大写，不要其他内容）。\\n3. 若 current_batch >= total_batches，严格回复 `STATUS: ALL_BATCHES_DONE`（全大写，不要其他内容）。"
     },
     {
       "id": "volume_integrator",
       "agent": "novel-volume-integrator",
       "action": "integrate_volume",
       "dependencies": ["batch_gate"],
-      "description": "读取 output_dir/01-chapter-parsed.json（此时已包含全书所有章节）。\\n整合出卷级别的结构化信息并保存为 output_dir/02-volume-integrated.json。"
+      "description": "读取 {{output_dir}}/01-chapter-parsed.json（此时已包含全书所有章节）。\\n整合出卷级别的结构化信息并保存为 {{output_dir}}/02-volume-integrated.json。"
     },
     {
       "id": "global_fusion",
       "agent": "novel-global-fusion",
       "action": "fuse_global",
       "dependencies": ["volume_integrator"],
-      "description": "读取 output_dir/02-volume-integrated.json。\\n生成最终的全局世界观和可复用实体库，保存为 output_dir/03-global-fusion.json。"
+      "description": "读取 {{output_dir}}/02-volume-integrated.json。\\n生成最终的全局世界观和可复用实体库，保存为 {{output_dir}}/03-global-fusion.json。"
     }
   ],
   "loops": [

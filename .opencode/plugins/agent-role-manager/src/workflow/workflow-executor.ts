@@ -330,9 +330,15 @@ export class WorkflowExecutor {
     description += `工作流: ${context.workflowName}\n`;
     description += `实例ID: ${context.instanceId}\n\n`;
     
-    // 任务描述
+    // 任务描述（支持 {{key}} 模板替换）
     if ((node as any).description) {
-      description += `【任务描述】\n${(node as any).description}\n\n`;
+      let nodeDesc = (node as any).description;
+      if (context.context) {
+        nodeDesc = nodeDesc.replace(/\{\{(\w+)\}\}/g, (match: string, key: string) => {
+          return context.context[key] !== undefined ? String(context.context[key]) : match;
+        });
+      }
+      description += `【任务描述】\n${nodeDesc}\n\n`;
     }
     
     // Agent类型特定指令
@@ -387,9 +393,20 @@ export class WorkflowExecutor {
         description += `3. 完成后确认任务状态\n\n`;
     }
     
-    // 上下文信息
+    // 关键参数（高亮显示，避免 agent 遗漏）
     if (context.context && Object.keys(context.context).length > 0) {
-      description += `【上下文信息】\n`;
+      const criticalKeys = ['input_file', 'output_dir', 'batch_size', 'outputDir'];
+      const hasCritical = criticalKeys.some(k => context.context[k] !== undefined);
+      if (hasCritical) {
+        description += `【关键参数】\n`;
+        for (const key of criticalKeys) {
+          if (context.context[key] !== undefined) {
+            description += `- ${key}: ${context.context[key]}\n`;
+          }
+        }
+        description += `\n**重要**：以上参数值必须原样使用，不要替换为其他路径。\n\n`;
+      }
+      description += `【完整上下文信息】\n`;
       description += `${JSON.stringify(context.context, null, 2)}\n\n`;
     }
     
