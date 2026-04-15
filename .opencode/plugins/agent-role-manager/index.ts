@@ -211,10 +211,11 @@ export const AgentRolePlugin = async (ctx: any) => {
       sessionMonitor.recordMessage(sessionId, message.role || 'user', message.content);
     }
 
-    // Fallback: if this is an assistant response for a pending workflow agent, resolve it
-    if (sessionId && agentOrchestrator.hasPendingAgent(sessionId) && message.role === 'assistant') {
+    // Fallback: if this is a completed assistant response for a pending workflow agent, resolve it
+    const isMessageFinished = message.finish || message.completedAt || (message.parts || []).some((p: any) => p.type === 'step-finish');
+    if (sessionId && agentOrchestrator.hasPendingAgent(sessionId) && message.role === 'assistant' && isMessageFinished) {
       try {
-        const messages = await opencodeClient.getMessages(sessionId, 5);
+        const messages = await opencodeClient.getMessages(sessionId, 10);
         const summary = agentOrchestrator.extractSummaryFromMessages(messages);
         agentOrchestrator.resolveCompletion(sessionId, { summary, messages });
       } catch (error) {
@@ -256,7 +257,7 @@ export const AgentRolePlugin = async (ctx: any) => {
     if (!sessionId || !agentOrchestrator.hasPendingAgent(sessionId)) return;
 
     try {
-      const messages = await opencodeClient.getMessages(sessionId, 5);
+      const messages = await opencodeClient.getMessages(sessionId, 10);
       const summary = agentOrchestrator.extractSummaryFromMessages(messages);
       agentOrchestrator.resolveCompletion(sessionId, { summary, messages });
     } catch (error) {

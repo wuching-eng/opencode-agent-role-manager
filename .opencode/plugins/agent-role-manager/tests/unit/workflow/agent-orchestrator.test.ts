@@ -121,11 +121,28 @@ describe('AgentOrchestrator', () => {
       expect(orchestrator.getAgentState(sessionId)!.status).toBe('completed');
     });
 
+    it('should resolve via polling when assistant message is finished', async () => {
+      const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
+      const sessionId = await orchestrator.spawnAgent(node, {});
+
+      // Mock a completed assistant message (has finish flag)
+      client.session.messages = vi.fn().mockResolvedValue({
+        data: [
+          { info: { role: 'user' }, parts: [{ type: 'text', text: 'hi' }] },
+          { info: { role: 'assistant', finish: 'stop' }, parts: [{ type: 'text', text: 'done' }] }
+        ]
+      });
+
+      const result = await orchestrator.waitForAgentCompletion(sessionId, 10000);
+      expect(result).toEqual({ summary: 'done', messages: expect.any(Array) });
+      expect(orchestrator.getAgentState(sessionId)!.status).toBe('completed');
+    });
+
     it('should timeout if no completion triggered', async () => {
       const node: WorkflowNode = { id: 'node-1', agent: 'agent-a' };
       const sessionId = await orchestrator.spawnAgent(node, {});
 
-      // mock messages so polling never finds assistant response
+      // mock messages so polling never finds completed assistant response
       client.session.messages = vi.fn().mockResolvedValue({ data: [] });
 
       await expect(
@@ -394,6 +411,29 @@ describe('AgentOrchestrator', () => {
       ];
       const result = orchestrator.extractSummaryFromMessages(messages);
       expect(result).toBe('hello there');
+    });
+
+    it('should extract reasoning text when no text part exists', () => {
+      const messages = [
+        { info: { role: 'user' }, parts: [{ type: 'text', text: 'check this' }] },
+        { info: { role: 'assistant' }, parts: [
+          { type: 'step-start' },
+          { type: 'reasoning', text: 'I think the answer is PASS' },
+          { type: 'step-finish' }
+        ] }
+      ];
+      const result = orchestrator.extractSummaryFromMessages(messages);
+      expect(result).toBe('I think the answer is PASS');
+    });
+
+    it('should extract tool error info when no text or reasoning', () => {
+      const messages = [
+        { info: { role: 'assistant' }, parts: [
+          { type: 'tool', tool: 'read', state: { error: 'File not found' } }
+        ] }
+      ];
+      const result = orchestrator.extractSummaryFromMessages(messages);
+      expect(result).toBe('Tool read error: File not found');
     });
 
     it('should handle role field directly', () => {

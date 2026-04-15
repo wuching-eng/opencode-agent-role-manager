@@ -104,6 +104,14 @@ export interface WorkflowNode {
   output?: string;
 }
 
+// 循环反馈配置
+export interface WorkflowLoop {
+  gateNode: string;
+  resetNodes: string[];
+  maxIterations?: number;
+  failureKeywords?: string[];
+}
+
 // 工作流定义
 export interface WorkflowDefinition {
   id: string;
@@ -111,6 +119,7 @@ export interface WorkflowDefinition {
   description?: string;
   version?: string;
   nodes: WorkflowNode[];
+  loops?: WorkflowLoop[];
 }
 
 // 节点状态

@@ -178,14 +178,21 @@ export class AgentOrchestrator {
           });
 
           const msgData = messages.data || [];
-          const hasAssistantResponse = msgData.some(
-            (m: any) => m.info?.role === 'assistant' || m.role === 'assistant'
+          // 判断 assistant 是否真正完成：取最后一条 assistant 消息，检查 finish/completed/step-finish
+          const assistantMessages = msgData.filter((m: any) =>
+            m.info?.role === 'assistant' || m.role === 'assistant'
           );
+          if (assistantMessages.length > 0) {
+            const lastAssistant = assistantMessages[assistantMessages.length - 1];
+            const isFinished = lastAssistant.info?.finish ||
+                               lastAssistant.info?.time?.completed ||
+                               (lastAssistant.parts || []).some((p: any) => p.type === 'step-finish');
 
-          if (hasAssistantResponse) {
-            this.logger.info(`Poll detected agent completion`, { sessionId, elapsed: Date.now() - startTime });
-            const summary = this.extractSummaryFromMessages(msgData);
-            this.resolveCompletion(sessionId, { summary, messages: msgData });
+            if (isFinished) {
+              this.logger.info(`Poll detected agent completion`, { sessionId, elapsed: Date.now() - startTime });
+              const summary = this.extractSummaryFromMessages(msgData);
+              this.resolveCompletion(sessionId, { summary, messages: msgData });
+            }
           }
         } catch (error) {
           this.logger.debug(`Poll check failed for session`, { sessionId, error: (error as Error).message });
@@ -363,9 +370,27 @@ export class AgentOrchestrator {
       const msg = messages[i];
       if (msg.info?.role === 'assistant' || msg.role === 'assistant') {
         const parts = msg.parts || [];
+        // OpenCode 中 text 类型直接文本
         const texts = parts.filter((p: any) => p.type === 'text').map((p: any) => p.text);
         if (texts.length > 0) {
           return texts.join('\n').substring(0, 1000);
+        }
+        // OpenCode 中 reasoning 类型包含模型思考过程与结论
+        const reasonings = parts.filter((p: any) => p.type === 'reasoning').map((p: any) => p.text).filter(Boolean);
+        if (reasonings.length > 0) {
+          return reasonings.join('\n').substring(0, 1000);
+        }
+        // 工具调用结果（如 read 失败、write 成功等）
+        const toolResults = parts
+          .filter((p: any) => p.type === 'tool')
+          .map((p: any) => {
+            if (p.state?.error) return `Tool ${p.tool} error: ${p.state.error}`;
+            if (p.state?.status) return `Tool ${p.tool} ${p.state.status}`;
+            return '';
+          })
+          .filter(Boolean);
+        if (toolResults.length > 0) {
+          return toolResults.join('\n').substring(0, 1000);
         }
         if (msg.info?.content) return msg.info.content.substring(0, 1000);
         if (msg.content) return msg.content.substring(0, 1000);

@@ -1,0 +1,21 @@
+{
+  "id": "test-fallback",
+  "name": "测试Agent降级",
+  "description": "测试当指定agent不存在时自动回退到default",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "coder",
+      "agent": "nonexistent-coder-role",
+      "action": "create_file",
+      "description": "你是一个开发者（如果看到这段说明角色降级成功，因为nonexistent-coder-role不存在）。请在 example/test-fallback/ 目录下创建 fallback.txt，文件内容写 'Agent fallback to default works'。"
+    },
+    {
+      "id": "verify",
+      "agent": "test-expert",
+      "action": "verify",
+      "dependencies": ["coder"],
+      "description": "检查 example/test-fallback/fallback.txt 是否存在且内容包含 'fallback to default'。如果存在，回复 'PASS'，否则回复 'FAIL'。"
+    }
+  ]
+}

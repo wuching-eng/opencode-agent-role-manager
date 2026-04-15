@@ -1,0 +1,28 @@
+{
+  "id": "test-loop",
+  "name": "测试循环反馈",
+  "description": "测试review不通过时coder重新修改的循环",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "coder",
+      "agent": "frontend-dev",
+      "action": "create_page",
+      "description": "创建一个简单的HTML页面，里面包含一个按钮。保存到 example/test-loop/ 目录下，文件名为 page.html。必须在HTML文件内容中直接包含文本 'VERSION: X'（可以放在注释里或页面可见文本中）。X 的取值规则：如果上下文中 _currentNodeRetryCount 为 0 或未设置，X=1；如果 _currentNodeRetryCount >= 1，X=2。"
+    },
+    {
+      "id": "reviewer",
+      "agent": "code-reviewer",
+      "action": "review_code",
+      "description": "检查 example/test-loop/page.html 是否存在。如果不存在，回复 'FAIL: 文件不存在'。如果存在但内容中没有 'VERSION: 2'，回复 'FAIL: 版本号不是2，需要修改'。如果存在且包含 'VERSION: 2'，回复 'PASS: 审查通过'。"
+    }
+  ],
+  "loops": [
+    {
+      "gateNode": "reviewer",
+      "resetNodes": ["coder"],
+      "maxIterations": 2,
+      "failureKeywords": ["FAIL", "不通过", "失败", "需要修改"]
+    }
+  ]
+}

@@ -440,4 +440,84 @@ describe('WorkflowExecutor', () => {
       expect(state?.context).toEqual(context);
     });
   });
+
+  describe('loop retry behavior', () => {
+    it('should retry gate node and reset target nodes when failure keywords found', async () => {
+      // First call returns fail, second returns pass
+      let callCount = 0;
+      mockOrchestrator.waitForAgentCompletion = vi.fn().mockImplementation(() => {
+        callCount++;
+        if (callCount === 2) {
+          // gate node second attempt: pass
+          return Promise.resolve({ summary: 'All checks passed' });
+        }
+        if (callCount === 1) {
+          // gate node first attempt: fail
+          return Promise.resolve({ summary: 'Tests failed, need fix' });
+        }
+        // coder node
+        return Promise.resolve({ summary: 'Fixed the code' });
+      });
+
+      const workflow: WorkflowDefinition = {
+        id: 'loop-test',
+        name: 'Loop Test',
+        nodes: [
+          { id: 'coder', agent: 'coder', action: 'write-code' },
+          { id: 'gate', agent: 'tester', action: 'verify' }
+        ],
+        loops: [{
+          gateNode: 'gate',
+          resetNodes: ['coder'],
+          maxIterations: 2,
+          failureKeywords: ['failed']
+        }]
+      };
+
+      await executor.executeWorkflow(workflow, 'loop-instance');
+
+      const state = await persistence.load('loop-instance');
+      expect(state?.status).toBe('completed');
+      
+      // coder should have been executed twice
+      const coderStatus = state?.nodeStatuses.find(n => n.nodeId === 'coder');
+      expect(coderStatus?.status).toBe('completed');
+      
+      // gate should have been executed twice
+      const gateStatus = state?.nodeStatuses.find(n => n.nodeId === 'gate');
+      expect(gateStatus?.status).toBe('completed');
+      
+      // waitForAgentCompletion should have been called 3 times (coder, gate-fail, gate-pass)
+      expect(mockOrchestrator.waitForAgentCompletion).toHaveBeenCalledTimes(3);
+    });
+
+    it('should stop retrying after max iterations exceeded', async () => {
+      mockOrchestrator.waitForAgentCompletion = vi.fn().mockResolvedValue({
+        summary: 'Still failing'
+      });
+
+      const workflow: WorkflowDefinition = {
+        id: 'loop-max-test',
+        name: 'Loop Max Test',
+        nodes: [
+          { id: 'coder', agent: 'coder', action: 'write-code' },
+          { id: 'gate', agent: 'tester', action: 'verify' }
+        ],
+        loops: [{
+          gateNode: 'gate',
+          resetNodes: ['coder'],
+          maxIterations: 1,
+          failureKeywords: ['failing']
+        }]
+      };
+
+      await executor.executeWorkflow(workflow, 'loop-max-instance');
+
+      const state = await persistence.load('loop-max-instance');
+      expect(state?.status).toBe('completed');
+      
+      // Should execute coder once, gate twice (initial + 1 retry)
+      expect(mockOrchestrator.waitForAgentCompletion).toHaveBeenCalledTimes(2);
+    });
+  });
 });

@@ -1,0 +1,35 @@
+{
+  "id": "test-parallel",
+  "name": "测试并行执行",
+  "description": "测试两条并行分支同时执行",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "setup",
+      "agent": "default",
+      "action": "init",
+      "description": "创建 example/test-parallel/ 目录"
+    },
+    {
+      "id": "frontend",
+      "agent": "frontend-dev",
+      "action": "create_html",
+      "dependencies": ["setup"],
+      "description": "在 example/test-parallel/ 中创建 frontend.html，内容写 'Frontend done'"
+    },
+    {
+      "id": "backend",
+      "agent": "backend-dev",
+      "action": "create_api",
+      "dependencies": ["setup"],
+      "description": "在 example/test-parallel/ 中创建 backend.js，内容写 'Backend done'"
+    },
+    {
+      "id": "merge",
+      "agent": "default",
+      "action": "summary",
+      "dependencies": ["frontend", "backend"],
+      "description": "检查 example/test-parallel/frontend.html 和 example/test-parallel/backend.js 是否都存在。如果都存在，在 example/test-parallel/ 中创建 merge.txt，写 'Both completed'。"
+    }
+  ]
+}

@@ -76,12 +76,18 @@ export class WorkflowExecutor {
       const executionOrder = this.workflowEngine.getExecutionOrder(workflow);
       this.logger.info('Execution order computed', { instanceId, order: executionOrder });
 
-      // 按顺序执行每个节点
-      for (const nodeId of executionOrder) {
+      // 初始化循环迭代计数器
+      if (!state.context) state.context = {};
+      if (!state.context._loopIterations) state.context._loopIterations = {};
+
+      // 按顺序执行每个节点（支持循环回退）
+      for (let i = 0; i < executionOrder.length; i++) {
+        const nodeId = executionOrder[i];
         this.logger.info(`Executing node: ${nodeId}`, { instanceId, nodeId });
         
+        let result: any;
         try {
-          await this.executeNode(nodeId, workflow, state);
+          result = await this.executeNode(nodeId, workflow, state);
           this.logger.info(`Node completed: ${nodeId}`, { instanceId, nodeId });
         } catch (error) {
           this.logger.error(`Node execution failed: ${nodeId}`, { instanceId, nodeId, error: (error as Error).message });
@@ -95,15 +101,75 @@ export class WorkflowExecutor {
             await this.workflowPersistence.save(state);
           }
           
-          // 继续执行下一个节点（或根据配置停止）
-          // TODO: 添加配置支持 on_error: 'stop' | 'continue'
+          // 继续执行下一个节点
           continue;
+        }
+        
+        // 检查是否需要循环反馈重试
+        const loopConfig = workflow.loops?.find(l => l.gateNode === nodeId);
+        if (loopConfig && result?.summary !== undefined) {
+          const summary = String(result.summary || '').toLowerCase();
+          const keywords = (loopConfig.failureKeywords || ['不通过', '失败', 'fail', 'failed', 'error'])
+            .map(k => k.toLowerCase());
+          const shouldRetry = keywords.some(kw => summary.includes(kw));
+          
+          if (shouldRetry) {
+            const iterKey = `${nodeId}`;
+            const currentIter = (state.context._loopIterations[iterKey] || 0) + 1;
+            const maxIter = loopConfig.maxIterations || 1;
+            
+            if (currentIter <= maxIter) {
+              state.context._loopIterations[iterKey] = currentIter;
+              this.logger.info(`Loop retry triggered for ${nodeId}`, { 
+                instanceId, 
+                iteration: currentIter, 
+                maxIterations: maxIter,
+                resetNodes: loopConfig.resetNodes 
+              });
+              
+              // 重置目标节点为 pending
+              for (const resetNodeId of loopConfig.resetNodes) {
+                const ns = state.nodeStatuses.find(n => n.nodeId === resetNodeId);
+                if (ns) {
+                  ns.status = 'pending' as any;
+                  ns.startedAt = null;
+                  ns.completedAt = null;
+                  ns.error = null;
+                  ns.output = null;
+                }
+              }
+              
+              // 将当前 gate node 也重置为 pending，下次循环会重新执行它
+              const gateNs = state.nodeStatuses.find(n => n.nodeId === nodeId);
+              if (gateNs) {
+                gateNs.status = 'pending' as any;
+                gateNs.startedAt = null;
+                gateNs.completedAt = null;
+                gateNs.error = null;
+                gateNs.output = null;
+              }
+              
+              await this.workflowPersistence.save(state);
+              
+              // 跳回到第一个需要重跑的节点
+              const earliestIndex = Math.min(
+                ...loopConfig.resetNodes.map(nid => executionOrder.indexOf(nid)).filter(idx => idx >= 0)
+              );
+              if (earliestIndex >= 0) {
+                i = earliestIndex - 1; // -1 因为 for 循环末尾会 i++
+                continue;
+              }
+            } else {
+              this.logger.warn(`Loop retry exceeded max iterations for ${nodeId}`, { instanceId, maxIterations: maxIter });
+            }
+          }
         }
         
         // 重新加载状态以获取最新数据
         const updatedState = await this.workflowPersistence.load(instanceId);
         if (updatedState) {
           state = updatedState;
+          if (!state.context._loopIterations) state.context._loopIterations = {};
         }
       }
 
@@ -135,7 +201,7 @@ export class WorkflowExecutor {
     nodeId: string, 
     workflow: WorkflowDefinition, 
     state: WorkflowState
-  ): Promise<void> {
+  ): Promise<any> {
     const node = workflow.nodes.find(n => n.id === nodeId);
     if (!node) {
       throw new Error(`Node not found: ${nodeId}`);
@@ -149,7 +215,7 @@ export class WorkflowExecutor {
     // 检查节点是否已完成
     if (nodeStatus.status === 'completed' || nodeStatus.status === 'skipped') {
       this.logger.info(`Node already completed, skipping: ${nodeId}`);
-      return;
+      return nodeStatus.output;
     }
 
     this.logger.info('Starting node execution', { 
@@ -164,14 +230,25 @@ export class WorkflowExecutor {
     nodeStatus.startedAt = new Date().toISOString();
     await this.workflowPersistence.save(state);
 
-    // 准备上下文
+    // 准备上下文（注入当前节点的重试次数，供循环反馈场景使用）
+    const loopIterations = (state as any).context?._loopIterations || {};
+    // 如果当前节点被某个 gate 节点重置，则继承 gate 节点的迭代次数
+    let nodeRetryCount = loopIterations[nodeId] || 0;
+    for (const loop of workflow.loops || []) {
+      if (loop.resetNodes.includes(nodeId)) {
+        nodeRetryCount = Math.max(nodeRetryCount, loopIterations[loop.gateNode] || 0);
+      }
+    }
     const workflowContext = {
       workflowId: workflow.id,
       workflowName: (workflow as any).name || workflow.id,
       nodeId: node.id,
       nodeName: (node as any).name || node.id,
       agent: node.agent,
-      context: (state as any).context || {},
+      context: {
+        ...((state as any).context || {}),
+        _currentNodeRetryCount: nodeRetryCount
+      },
       outputDir: `./output/${state.instanceId}/${node.id}`,
       instanceId: state.instanceId
     };
@@ -204,9 +281,10 @@ export class WorkflowExecutor {
         hasResult: !!result
       });
 
-      // 更新节点状态为完成
+      // 更新节点状态为完成，并保存结果
       nodeStatus.status = 'completed' as any;
       nodeStatus.completedAt = new Date().toISOString();
+      nodeStatus.output = result;
       await this.workflowPersistence.save(state);
 
       this.logger.info('Node execution completed successfully', { 
@@ -217,6 +295,7 @@ export class WorkflowExecutor {
           : 0
       });
       
+      return result;
     } catch (error) {
       this.logger.error('Node execution failed', { 
         instanceId: state.instanceId, 
