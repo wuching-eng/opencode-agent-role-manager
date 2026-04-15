@@ -3,5 +3,16 @@
   "plugin": [
     "./.opencode/plugins/agent-role-manager/index.ts"
   ],
-  "model": "opencode/minimax-m2.5-free"
+  "model": "opencode/minimax-m2.5-free",
+  "agent": {
+    "novel-chapter-parser": {
+      "model": "minimax/MiniMax-M2.7"
+    },
+    "novel-volume-integrator": {
+      "model": "minimax/MiniMax-M2.7"
+    },
+    "novel-global-fusion": {
+      "model": "minimax/MiniMax-M2.7"
+    }
+  }
 }

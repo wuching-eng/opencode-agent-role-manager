@@ -1,0 +1,35 @@
+{
+  "id": "novel-parser-test",
+  "name": "小说层级解析测试",
+  "description": "使用3层滑动窗口解析合成测试小说，输出结构化JSON",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "setup",
+      "agent": "default",
+      "action": "generate_sample",
+      "description": "在 example/novel-parser/ 目录下创建一个名为 novel-sample.txt 的文件。文件内容必须是一篇约3章的短篇奇幻小说，包含以下要素：\n- 人物：主角林云、导师青石老人、反派黑袍使者、配角村民阿福\n- 地点：青石村、青云古塔、幽暗森林\n- 物品：青云玉（神秘宝石）、断剑（古剑）\n- 情节：从平静日常 → 危机降临 → 启程探险\n\n小说必须明确分为3章，每章开头用'第X章：标题'标识。"
+    },
+    {
+      "id": "chapter_parser",
+      "agent": "novel-chapter-parser",
+      "action": "parse_chapters",
+      "dependencies": ["setup"],
+      "description": "读取 example/novel-parser/novel-sample.txt 中的小说文本。\n将小说按章节解析，提取以下结构化信息并保存为 example/novel-parser/01-chapter-parsed.json：\n\nJSON Schema:\n{\n  \"chapters\": [\n    {\n      \"chapter_number\": 1,\n      \"title\": \"章节标题\",\n      \"summary\": \"200字以内的章节摘要\",\n      \"entities\": {\n        \"characters\": [{\"name\": \"\", \"aliases\": [], \"description\": \"\", \"first_appearance_chapter\": 1}],\n        \"locations\": [{\"name\": \"\", \"description\": \"\", \"first_appearance_chapter\": 1}],\n        \"items\": [{\"name\": \"\", \"description\": \"\", \"owner\": \"\", \"first_appearance_chapter\": 1}],\n        \"events\": [{\"name\": \"\", \"time\": \"\", \"participants\": [], \"description\": \"\"}]\n      }\n    }\n  ]\n}\n\n要求：\n1. 确保每个实体只记录一次，首次出现的章节号要准确。\n2. 必须包含至少4个人物、3个地点、2个物品、4个事件。\n3. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n4. 使用 write 工具将 JSON 内容保存到 example/novel-parser/01-chapter-parsed.json。"
+    },
+    {
+      "id": "volume_integrator",
+      "agent": "novel-volume-integrator",
+      "action": "integrate_volume",
+      "dependencies": ["chapter_parser"],
+      "description": "读取 example/novel-parser/01-chapter-parsed.json。\n基于章节解析结果，整合出卷级别的结构化信息并保存为 example/novel-parser/02-volume-integrated.json：\n\nJSON Schema:\n{\n  \"characters\": [{\"name\": \"\", \"description\": \"\", \"relationships\": [{\"target\": \"\", \"type\": \"\"}], \"faction\": \"\"}],\n  \"items\": [{\"name\": \"\", \"description\": \"\", \"purpose\": \"\", \"significance\": \"\"}],\n  \"factions\": [{\"name\": \"\", \"members\": [], \"goals\": \"\"}],\n  \"locations\": [{\"name\": \"\", \"description\": \"\", \"geopolitical_status\": \"\"}]\n}\n\n要求：\n1. 从章节信息中推断人物关系（如师徒、敌对、盟友）。\n2. 归纳物品的核心用途和在故事中的意义。\n3. 识别势力派系（如青石村、反派势力等）。\n4. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n5. 使用 write 工具保存到 example/novel-parser/02-volume-integrated.json。"
+    },
+    {
+      "id": "global_fusion",
+      "agent": "novel-global-fusion",
+      "action": "fuse_global",
+      "dependencies": ["volume_integrator"],
+      "description": "读取 example/novel-parser/02-volume-integrated.json。\n基于卷整合结果，生成最终的全局世界观和可复用实体库，保存为 example/novel-parser/03-global-fusion.json：\n\nJSON Schema:\n{\n  \"worldbuilding\": {\"magic_system\": \"\", \"history\": \"\", \"rules\": []},\n  \"timeline\": [{\"era\": \"\", \"events\": []}],\n  \"character_arcs\": [{\"name\": \"\", \"arc\": \"\", \"transformations\": []}],\n  \"reusable_entities\": {\n    \"characters\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"locations\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"items\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}],\n    \"events\": [{\"name\": \"\", \"type\": \"\", \"tags\": []}]\n  }\n}\n\n要求：\n1. 构建完整的世界观（魔法/规则体系、历史背景）。\n2. 梳理故事的时间线和重大时代划分。\n3. 总结每个人物的成长弧光和关键转变节点。\n4. 在 reusable_entities 中生成 cleaned 的、带标签的实体列表，方便新故事复用。\n5. 输出必须是严格合法的 JSON，不要包含 markdown 代码块标记。\n6. 使用 write 工具保存到 example/novel-parser/03-global-fusion.json。"
+    }
+  ]
+}
