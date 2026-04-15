@@ -1,288 +1,307 @@
-# Agent Role Manager Plugin
+# Agent Role Manager Plugin v2.0
 
-一个用于 OpenCode 的 Agent 角色管理插件，支持为不同 Agent 配置角色、自动注入任务提示词，以及 SubAgent 继承机制。
+OpenCode 插件，提供 **Agent 角色管理**、**SubAgent 编排** 和 **工作流编排** 三大能力。
 
-## ⚠️ 重要提示
+## 架构概览
 
-**OpenCode 使用冒号格式的事件名称**：
-- `session:created` (不是 `session.created`)
-- `message:updated` (不是 `message.updated`)
-- `session:deleted` (不是 `session.deleted`)
+采用分层架构：
 
-如果插件加载了但没有起作用，请检查事件名称格式！
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Workflow Layer                                             │
+│  WorkflowEngine · WorkflowLoader · Persistence · Visualizer │
+│  AgentOrchestrator · WorkflowExecutor                       │
+├─────────────────────────────────────────────────────────────┤
+│  Tools Layer                                                │
+│  spawn_subagent · switch_agent · get_current_agent          │
+│  list_agents · list_models · agent_role_diagnostic          │
+│  list_workflows · run_workflow · pause_workflow             │
+│  resume_workflow · get_workflow_status · visualize_workflow │
+│  interrupt_agent · resume_agent · list_active_sessions      │
+├─────────────────────────────────────────────────────────────┤
+│  Agents Layer                                               │
+│  AgentRegistry (default / frontend-dev / backend-dev ...)   │
+├─────────────────────────────────────────────────────────────┤
+│  Prompts Layer                                              │
+│  PromptInjector (系统提示词注入 · 任务模板渲染)              │
+├─────────────────────────────────────────────────────────────┤
+│  Core Layer                                                 │
+│  OpenCodeClient · SessionManager · EventBus · SessionMonitor│
+└─────────────────────────────────────────────────────────────┘
+```
 
-## 功能特性
+## 安装与配置
 
-- **角色配置管理**：通过 YAML 配置文件定义不同 Agent 角色
-- **系统提示词注入**：自动为每个 Session 注入对应角色的系统提示词
-- **任务模板系统**：预定义任务模板，支持变量替换
-- **SubAgent 支持**：
-  - 自动继承 Parent Agent 角色
-  - 支持角色覆盖
-  - 自动发送任务提示词
-- **Agent 切换**：支持通过 `@agent_name` 指令切换角色
-- **工具集成**：提供 spawn_subagent、switch_agent 等工具
+### 1. 目录结构
 
-## 快速开始
-
-### 1. 安装
-
-将插件文件复制到项目目录：
-```bash
-# 插件目录结构应该如下：
+```
 .opencode/
 ├── plugins/
-│   └── agent-role-manager/
-│       ├── index.ts          # 主入口
-│       └── src/
-│           ├── types.ts      # 类型定义
-│           ├── logger.ts     # 日志模块
-│           ├── config-loader.ts      # 配置加载
-│           ├── agent-registry.ts     # Agent 注册表
-│           ├── session-store.ts      # Session 存储
-│           ├── prompt-injector.ts    # 提示词注入
-│           ├── subagent-launcher.ts  # SubAgent 启动器
-│           ├── tools.ts      # 工具定义
-│           └── event-handlers.ts     # 事件处理
+│   └── agent-role-manager/          # 本插件
+│       ├── index.ts                 # 入口
+│       ├── src/
+│       │   ├── core/                # OpenCodeClient, SessionManager, EventBus, SessionMonitor
+│       │   ├── workflow/            # WorkflowEngine, AgentOrchestrator, WorkflowExecutor
+│       │   ├── tools/               # 15 个工具实现
+│       │   ├── prompts/             # PromptInjector
+│       │   └── agent-registry.ts    # AgentRegistry
+│       └── tests/                   # 单元测试
+├── workflows/                       # 工作流定义 (JSON)
 └── config/
-    └── agents.yaml           # 配置文件
+    └── agents.json                  # Agent 配置文件
 ```
 
-2. 安装依赖（如果需要）：
-```bash
-cd .opencode
-npm install yaml zod
+### 2. Agent 配置
+
+编辑 `.opencode/config/agents.json`：
+
+```json
+{
+  "agents": {
+    "default": {
+      "id": "default",
+      "name": "通用助手",
+      "system_prompt": "你是一个专业的编程助手。"
+    },
+    "frontend-dev": {
+      "id": "frontend-dev",
+      "name": "前端开发",
+      "system_prompt": "你是前端开发专家，擅长 React 和 TypeScript。",
+      "skills": ["react", "typescript"],
+      "task_templates": {
+        "create_component": "请实现组件：{name}"
+      }
+    },
+    "backend-dev": {
+      "id": "backend-dev",
+      "name": "后端开发",
+      "system_prompt": "你是后端开发专家，擅长 API 设计。"
+    },
+    "code-reviewer": {
+      "id": "code-reviewer",
+      "name": "代码审查",
+      "system_prompt": "你是一位严格的代码审查员，关注性能与可维护性。"
+    }
+  },
+  "plugin": {
+    "default_agent": "default",
+    "subagent_auto_init": true
+  }
+}
 ```
 
-## 配置
+## 工具速查
 
-编辑 `.opencode/config/agents.yaml` 配置 Agent 角色：
+### Agent 管理
 
-```yaml
-agents:
-  # 定义 Agent 角色
-  frontend-dev:
-    name: "前端开发专家"
-    inherit_from: default  # 继承其他角色
-    system_prompt: |
-      你是前端开发专家，专注于 React、Vue 等技术...
-    skills:
-      - react
-      - typescript
-    task_templates:
-      implement_component: |
-        请实现以下组件：
-        组件名称：{component_name}
-        ...
-
-plugin:
-  default_agent: default
-  subagent_auto_init: true
-```
-
-### 配置说明
-
-#### Agent 定义
-
-| 字段 | 类型 | 说明 |
+| 工具 | 说明 | 示例 |
 |------|------|------|
-| `name` | string | Agent 显示名称 |
-| `system_prompt` | string | 系统提示词 |
-| `inherit_from` | string | 继承的父角色（可选） |
-| `skills` | string[] | 技能标签（可选） |
-| `task_templates` | object | 任务模板（可选） |
+| `list_agents` | 列出所有可用 Agent | `{}` |
+| `get_current_agent` | 获取当前 Session 的 Agent | `{}` |
+| `switch_agent` | 切换当前 Agent | `{"agent": "frontend-dev"}` |
+| `spawn_subagent` | 启动 SubAgent 执行任务 | `{"agent_role": "code-reviewer", "task_description": "审查 src/index.ts"}` |
+| `list_models` | 列出当前可用的 AI 模型和提供商 | `{"provider": "anthropic", "verbose": true}` |
+| `agent_role_diagnostic` | 诊断 Agent 和 Session 状态 | `{}` |
 
-#### 继承机制
+### 工作流编排
 
-子角色会自动合并父角色的 `system_prompt` 和 `skills`：
-- `system_prompt`：子类内容在前，父类在后
-- `skills`：去重合并
+| 工具 | 说明 | 示例 |
+|------|------|------|
+| `list_workflows` | 列出所有工作流定义 | `{}` |
+| `run_workflow` | 执行工作流 | `{"name": "website-dev", "variables": {"output_dir": "example/output"}}` |
+| `pause_workflow` | 暂停工作流实例 | `{"instance_id": "xxx"}` |
+| `resume_workflow` | 恢复工作流实例 | `{"instance_id": "xxx"}` |
+| `get_workflow_status` | 查询工作流状态 | `{"instance_id": "xxx"}` |
+| `visualize_workflow` | 生成工作流可视化 | `{"name": "website-dev"}` |
+| `interrupt_agent` | 中断正在运行的 Agent | `{"session_id": "xxx"}` |
+| `resume_agent` | 恢复被中断的 Agent | `{"session_id": "xxx"}` |
+| `list_active_sessions` | 列出活跃 Session | `{}` |
 
-## 使用方式
+## 工作流系统
 
-### 1. 自动角色注入
+### 核心能力
 
-创建 Session 时，插件会自动设置为默认角色并注入系统提示词。
+1. **顺序执行**：按依赖关系自动编排节点执行顺序
+2. **并行执行**：支持 `parallel: true` 的节点并行运行
+3. **循环反馈** (`loops`)：当 gate 节点输出包含失败关键词时，自动重置指定节点并重新执行
+4. **Agent 降级**：节点配置的 Agent 不存在时，自动回退到 `default`
 
-### 2. Agent 切换
+### 工作流定义示例
 
-在对话中使用 `@agent_name` 指令切换角色：
+```json
+{
+  "id": "test-loop",
+  "name": "循环反馈测试",
+  "nodes": [
+    {
+      "id": "coder",
+      "agent": "frontend-dev",
+      "description": "创建 HTML 页面，包含 VERSION: X"
+    },
+    {
+      "id": "reviewer",
+      "agent": "code-reviewer",
+      "description": "检查 VERSION 是否为 2，若不是返回 FAIL"
+    }
+  ],
+  "loops": [
+    {
+      "gateNode": "reviewer",
+      "resetNodes": ["coder"],
+      "maxIterations": 2,
+      "failureKeywords": ["FAIL", "失败"]
+    }
+  ]
+}
+```
+
+字段说明：
+- `gateNode`: 负责验收的节点
+- `resetNodes`: 验收不通过时需要重新执行的节点
+- `maxIterations`: 最大重试次数
+- `failureKeywords`: 判定为失败的关键词列表（不区分大小写）
+
+### 运行工作流
+
+```bash
+# 通过 CLI 运行
+opencode run "run_workflow({ name: 'test-loop', variables: { output_dir: 'example/test-loop' } })"
+
+# 或在工作流定义中直接配置节点
+```
+
+## 快速示例
+
+### 示例 1：切换 Agent 并提问
 
 ```
-@frontend-dev 帮我写一个 React 组件
+@frontend-dev 帮我写一个带 props 的 React Button 组件
 ```
 
-### 3. 使用工具
+插件会自动：
+1. 检测到 `@frontend-dev`
+2. 切换当前 Session 的 Agent 为 `frontend-dev`
+3. 注入前端开发专家的系统提示词
+4. 将清理后的内容发送给 AI
 
-#### spawn_subagent - 启动 SubAgent
+### 示例 2：启动 SubAgent 做代码审查
 
 ```typescript
-// 使用预定义模板
 spawn_subagent({
   agent_role: "code-reviewer",
-  task_type: "review_file",
-  task_params: {
-    file_path: "src/auth.ts",
-    code: "..."
-  }
-})
-
-// 使用自定义任务
-spawn_subagent({
-  agent_role: "frontend-dev",
-  task_description: "请帮我优化这个组件的性能",
-  inherit_role: true  // 是否继承角色（默认 true）
+  task_description: "请审查 src/auth.ts，关注安全漏洞和边界条件。"
 })
 ```
 
-#### switch_agent - 切换当前 Agent
+插件会自动：
+1. 创建一个 SubSession
+2. 将 SubSession 的 Agent 设为 `code-reviewer`
+3. 发送任务描述作为上下文注入（`noReply: true`）
+4. 返回 SubAgent 的 Session ID
+
+### 示例 3：运行并行工作流
+
+```json
+{
+  "id": "test-parallel",
+  "nodes": [
+    { "id": "setup", "agent": "default" },
+    { "id": "frontend", "agent": "frontend-dev", "parallel": true, "dependencies": ["setup"] },
+    { "id": "backend", "agent": "backend-dev", "parallel": true, "dependencies": ["setup"] },
+    { "id": "merge", "agent": "default", "dependencies": ["frontend", "backend"] }
+  ]
+}
+```
+
+执行命令：
+```bash
+opencode run "run_workflow({ name: 'test-parallel', variables: { output_dir: 'example/test-parallel' } })"
+```
+
+### 示例 4：查询可用模型
 
 ```typescript
-switch_agent({
-  agent: "backend-dev",
-  reason: "需要处理 API 相关任务"
-})
+list_models({ provider: "anthropic", verbose: true })
 ```
 
-#### get_current_agent - 获取当前 Agent
+输出示例：
+```
+可用模型列表（共 2 个）
 
-```typescript
-get_current_agent()
-// 返回: { id, name, skills }
+【Provider: anthropic】Anthropic (2 个模型)
+------------------------------------------------------------
+  • claude-3-5-sonnet-20241022
+    名称: Claude 3.5 Sonnet
+    能力: tool-call, reasoning, vision
+    状态: active
+    价格: $3/1K in, $15/1K out
+    上下文: 200,000 tokens
+    最大输出: 8,192 tokens
 ```
 
-#### list_agents - 列出所有 Agent
+## 端到端验证
 
-```typescript
-list_agents()
-// 返回: { agents: [{ id, name, skills, has_templates }], count }
+项目已内置 3 个测试工作流，用于验证框架核心能力：
+
+```bash
+# 1. 循环反馈
+opencode run "run_workflow({ name: 'test-loop', variables: { output_dir: 'example/test-loop' } })"
+# 预期: example/test-loop/page.html 中最终包含 VERSION: 2
+
+# 2. 并行执行
+opencode run "run_workflow({ name: 'test-parallel', variables: { output_dir: 'example/test-parallel' } })"
+# 预期: example/test-parallel/ 下同时生成 frontend.html 和 backend.js
+
+# 3. Agent 降级
+opencode run "run_workflow({ name: 'test-fallback', variables: { output_dir: 'example/test-fallback' } })"
+# 预期: 使用不存在的 agent 时自动 fallback 到 default，并生成 fallback.txt
 ```
 
-## 架构设计
+## 事件与生命周期
 
-### 模块结构
+插件监听以下 OpenCode 事件：
 
-```
-AgentRolePlugin
-├── ConfigLoader      # 加载和解析 agents.yaml
-├── AgentRegistry     # 管理 Agent 角色定义
-├── SessionStore      # 存储 Session 的 Agent 状态
-├── PromptInjector    # 注入系统提示词
-├── SubAgentLauncher  # 处理 SubAgent 启动
-├── Tools             # 定义插件工具
-└── EventHandlers     # 处理 OpenCode 事件
-```
+| 事件 | 作用 |
+|------|------|
+| `session:created` | 初始化 Session 的默认 Agent |
+| `message:updated` | 解析 `@agent` 切换指令、注入系统提示词、处理 workflow agent 完成回调 |
+| `session:deleted` | 清理 Session 状态 |
+| `session:idle` | 作为 workflow agent 完成的 fallback 回调 |
+| `tool:execute:before` / `tool:execute:after` | 记录工具调用到 SessionMonitor |
 
-### 事件处理
+## 故障排查
 
-- **session.created**: 初始化 Session 的 Agent 状态
-- **message.updated**: 处理 Agent 切换指令，注入系统提示词
-- **session.deleted**: 清理 Session 状态
+### Agent 切换不生效
+- 确认事件名称使用**冒号格式**：`message:updated`（不是 `message.updated`）
+- 确认 `agents.json` 中定义了目标 Agent
 
-### 数据流
+### 工作流卡住或节点未完成
+- 检查节点 agent 名称是否正确（错误的会自动 fallback 到 `default`，可能导致行为不符预期）
+- 查看 `.opencode/workflow-state/` 中的状态文件
+- 使用 `list_active_sessions` 查看是否有 pending agent
 
-```
-用户消息
-  ↓
-EventHandlers (message.updated)
-  ↓
-提取 @agent_name 指令 → 切换 Agent
-  ↓
-PromptInjector 注入系统提示词
-  ↓
-发送到 AI
-```
+### 模型列表为空
+- 确认已配置 provider API key（运行 `/connect` 或 `opencode auth login`）
+- 使用 `opencode models` CLI 命令交叉验证
 
-## 日志
+## 开发
 
-插件提供详细的日志记录，包括：
-- 配置加载状态
-- Session 初始化
-- Agent 切换
-- SubAgent 启动
-- 任务注入
+### 运行测试
 
-日志通过 OpenCode SDK 发送到服务器，同时输出到控制台。
-
-## 扩展性
-
-### 预留接口
-
-为未来的上下文管理器集成预留了以下接口：
-
-```typescript
-// 上下文生成
-"agent.context.generate": async (input, output) => { }
-
-// 上下文注入
-"agent.context.inject": async (input, output) => { }
-
-// 工作流编排
-"agent.workflow.step": async (input, output) => { }
+```bash
+cd .opencode/plugins/agent-role-manager
+npx vitest run
 ```
 
-### 配置文件预留字段
+### 文件导航
 
-```yaml
-agents:
-  architect:
-    context_generation:
-      enabled: true
-      output_format: "context_doc"
-    subagent_launcher:
-      enabled: true
-      can_spawn: ["frontend-dev", "backend-dev"]
-```
-
-## 示例
-
-### 场景1：前端开发任务
-
-1. 用户输入：`@frontend-dev 帮我实现一个登录表单`
-2. 插件检测到 `@frontend-dev`，切换到前端开发角色
-3. 注入前端开发专家的系统提示词
-4. AI 以角色身份响应
-
-### 场景2：代码审查
-
-1. 当前 Agent 分析需要审查代码
-2. 调用 `spawn_subagent({ agent_role: "code-reviewer", task_type: "review_file", ... })`
-3. 插件启动 SubAgent 并自动注入审查任务
-4. SubAgent 执行代码审查
-
-### 场景3：继承与覆盖
-
-1. Parent Agent（架构师）启动 SubAgent
-2. 默认继承架构师角色
-3. 但指定 `target_agent: "frontend-dev"` 覆盖为前端开发角色
-4. SubAgent 以前端开发角色执行
-
-## 故障排除
-
-### 常见问题
-
-1. **配置文件未找到**
-   - 确保 `.opencode/config/agents.yaml` 存在
-   - 插件会使用默认配置继续运行
-
-2. **Agent 不存在**
-   - 检查配置文件中是否定义了该 Agent
-   - 使用 `list_agents` 工具查看可用角色
-
-3. **任务模板变量未替换**
-   - 检查 `task_params` 是否包含所有必需变量
-   - 查看日志中的 "unmatched variables" 警告
-
-### 调试
-
-启用详细日志：
-```typescript
-// 日志级别
-LogLevel.DEBUG  // 最详细
-LogLevel.INFO   // 默认
-LogLevel.WARN   // 仅警告和错误
-LogLevel.ERROR  // 仅错误
-```
+| 功能 | 入口文件 |
+|------|----------|
+| 工具定义 | `src/tools/implementations/*.tool.ts` |
+| 工作流执行 | `src/workflow/workflow-executor.ts` |
+| Agent 编排 | `src/workflow/agent-orchestrator.ts` |
+| 配置加载 | 读取 `.opencode/config/agents.json` |
+| 工作流配置 | `.opencode/workflows/*.json` |
 
 ## 许可证
 
