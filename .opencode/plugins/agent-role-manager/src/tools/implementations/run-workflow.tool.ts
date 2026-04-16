@@ -11,6 +11,7 @@ import type { AgentOrchestrator } from '../../workflow/agent-orchestrator';
 import type { WorkflowPersistence } from '../../workflow/workflow-persistence';
 import type { WorkflowExecutor } from '../../workflow/workflow-executor';
 import type { Logger } from '../../logger';
+import { PreprocessNovelTool } from './preprocess-novel.tool';
 import { randomUUID } from 'crypto';
 
 export class RunWorkflowTool extends BaseTool {
@@ -28,6 +29,7 @@ export class RunWorkflowTool extends BaseTool {
     private agentOrchestrator: AgentOrchestrator,
     private workflowPersistence: WorkflowPersistence,
     private workflowExecutor: WorkflowExecutor,
+    private preprocessTool: PreprocessNovelTool,
     private logger: Logger
   ) {
     super();
@@ -79,6 +81,23 @@ export class RunWorkflowTool extends BaseTool {
           instanceId, 
           workflowId: workflow.id 
         });
+      }
+
+      // 对于包含 preprocessor 节点且 context 提供 input_file 的工作流，先直接执行预处理工具
+      // 避免 agent 调用工具时参数不一致导致输出目录错误
+      const hasPreprocessor = workflow.nodes.some((n: any) => n.id === 'preprocessor');
+      if (!isResume && hasPreprocessor && ctx.input_file && ctx.output_dir) {
+        this.logger.info('Running deterministic preprocess before workflow', {
+          input_file: ctx.input_file,
+          output_dir: ctx.output_dir,
+          batch_size: ctx.batch_size
+        });
+        const preResult = await this.preprocessTool.execute({
+          input_file: ctx.input_file,
+          output_dir: ctx.output_dir,
+          batch_size: ctx.batch_size || 30
+        }, context);
+        this.logger.info('Preprocess result', { result: preResult });
       }
       
       // 同步执行工作流（会按顺序等待每个节点完成）

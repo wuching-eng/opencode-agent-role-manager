@@ -170,7 +170,7 @@ export const AgentRolePlugin = async (ctx: any) => {
     new PreprocessNovelTool(logger),
     // Workflow tools
     new ListWorkflowsTool(workflowLoader, logger),
-    new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, workflowExecutor, logger),
+    new RunWorkflowTool(workflowLoader, workflowEngine, agentOrchestrator, workflowPersistence, workflowExecutor, new PreprocessNovelTool(logger), logger),
     new PauseWorkflowTool(workflowPersistence, logger),
     new ResumeWorkflowTool(workflowPersistence, logger),
     new GetWorkflowStatusTool(workflowPersistence, logger),
