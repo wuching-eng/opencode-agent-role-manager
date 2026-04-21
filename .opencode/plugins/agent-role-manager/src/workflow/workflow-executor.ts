@@ -20,6 +20,7 @@ import { WorkflowEngine } from './workflow-engine';
 import { WorkflowPersistence } from './workflow-persistence';
 import { AgentOrchestrator } from './agent-orchestrator';
 import { Logger } from '../logger';
+import { existsSync } from 'fs';
 
 export class WorkflowExecutor {
   // TODO: 未来支持异步执行时恢复使用
@@ -88,6 +89,28 @@ export class WorkflowExecutor {
         try {
           result = await this.executeNode(nodeId, workflow, state);
           this.logger.info(`Node completed: ${nodeId}`, { instanceId, nodeId });
+          
+          // 输出进度
+          const completed = state.nodeStatuses.filter(ns => ns.status === 'completed').length;
+          const total = executionOrder.length;
+          const pct = Math.round((completed / total) * 100);
+          this.logger.info(`📊 Progress: ${completed}/${total} nodes completed (${pct}%)`, { instanceId });
+          
+          // 如果是 batch 工作流，输出 batch 进度
+          if (state.context?.output_dir) {
+            try {
+              const { readFileSync } = require('fs');
+              const { join } = require('path');
+              const manifestPath = join(state.context.output_dir, 'batch-manifest.json');
+              if (existsSync(manifestPath)) {
+                const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+                if (manifest.total_batches) {
+                  const batchPct = Math.round((manifest.current_batch / manifest.total_batches) * 100);
+                  this.logger.info(`📚 Batch Progress: ${manifest.current_batch}/${manifest.total_batches} (${batchPct}%)`, { instanceId });
+                }
+              }
+            } catch { /* ignore manifest read errors */ }
+          }
         } catch (error) {
           this.logger.error(`Node execution failed: ${nodeId}`, { instanceId, nodeId, error: (error as Error).message });
           
@@ -192,7 +215,35 @@ export class WorkflowExecutor {
       (state as any).completedAt = new Date().toISOString();
       await this.workflowPersistence.save(state);
       
-      this.logger.info('Workflow execution completed', { instanceId });
+      // 输出最终完成报告
+      const totalNodes = executionOrder.length;
+      const completedNodes = state.nodeStatuses.filter(ns => ns.status === 'completed').length;
+      const failedNodes = state.nodeStatuses.filter(ns => ns.status === 'failed').length;
+      const duration = state.completedAt && state.startedAt 
+        ? new Date(state.completedAt).getTime() - new Date(state.startedAt).getTime()
+        : 0;
+      
+      this.logger.info('✅ Workflow execution completed', { 
+        instanceId, 
+        workflowId: workflow.id,
+        totalNodes,
+        completedNodes,
+        failedNodes,
+        durationMs: duration,
+        durationSec: Math.round(duration / 1000)
+      });
+      
+      this.logger.info('📋 Node Summary:', { 
+        instanceId,
+        nodes: state.nodeStatuses.map(ns => ({
+          node: ns.nodeId,
+          status: ns.status,
+          agent: workflow.nodes.find(n => n.id === ns.nodeId)?.agent,
+          duration: ns.startedAt && ns.completedAt 
+            ? Math.round((new Date(ns.completedAt).getTime() - new Date(ns.startedAt).getTime()) / 1000) + 's'
+            : 'N/A'
+        }))
+      });
       
     } catch (error) {
       this.logger.error('Workflow execution failed', { instanceId, error: (error as Error).message });

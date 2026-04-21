@@ -20,6 +20,9 @@ export interface AgentState {
   saved_context?: any;
   output?: any;
   error?: string;
+  model_info?: string;
+  last_message_count?: number;
+  last_check_at?: number;
 }
 
 interface CompletionResolver {
@@ -31,12 +34,131 @@ interface CompletionResolver {
 export class AgentOrchestrator {
   private agents: Map<string, AgentState> = new Map();
   private completionResolvers = new Map<string, CompletionResolver>();
+  private healthMonitorInterval: ReturnType<typeof setInterval> | null = null;
+  private modelConfig: Record<string, string> = {};
 
   constructor(
     private client: any,
     private logger: Logger,
     private agentRegistry?: AgentRegistry
-  ) {}
+  ) {
+    // 加载 opencode.json 中的模型配置
+    this.loadModelConfig();
+  }
+
+  /**
+   * 从 opencode.json 加载 agent 模型配置
+   */
+  private loadModelConfig(): void {
+    try {
+      const { readFileSync } = require('fs');
+      const { join } = require('path');
+      const { existsSync } = require('fs');
+      const configPath = join(process.cwd(), 'opencode.json');
+      if (existsSync(configPath)) {
+        const config = JSON.parse(readFileSync(configPath, 'utf-8'));
+        if (config.agent) {
+          for (const [agentId, agentConf] of Object.entries(config.agent)) {
+            if (typeof agentConf === 'object' && (agentConf as any).model) {
+              this.modelConfig[agentId] = (agentConf as any).model;
+            }
+          }
+        }
+      }
+    } catch (error) {
+      this.logger.warn('Failed to load model config from opencode.json', { error: (error as Error).message });
+    }
+  }
+
+  /**
+   * 获取 Agent 的模型信息
+   */
+  getAgentModelInfo(agentId: string): string {
+    return this.modelConfig[agentId] || 'default (opencode/minimax-m2.5-free)';
+  }
+
+  /**
+   * 启动健康监控轮询
+   * 每 10 秒检查一次所有 running 状态的 session
+   */
+  startHealthMonitor(intervalMs = 10000): void {
+    if (this.healthMonitorInterval) {
+      this.logger.info('Health monitor already running');
+      return;
+    }
+
+    this.logger.info('Starting health monitor', { intervalMs });
+    this.healthMonitorInterval = setInterval(async () => {
+      await this.checkRunningAgentsHealth();
+    }, intervalMs);
+  }
+
+  /**
+   * 停止健康监控轮询
+   */
+  stopHealthMonitor(): void {
+    if (this.healthMonitorInterval) {
+      clearInterval(this.healthMonitorInterval);
+      this.healthMonitorInterval = null;
+      this.logger.info('Health monitor stopped');
+    }
+  }
+
+  /**
+   * 检查所有 running agent 的健康状态
+   */
+  private async checkRunningAgentsHealth(): Promise<void> {
+    const runningAgents = Array.from(this.agents.values()).filter(a => a.status === 'running');
+    if (runningAgents.length === 0) return;
+
+    this.logger.info(`[HealthCheck] Checking ${runningAgents.length} running agents`);
+
+    for (const agent of runningAgents) {
+      try {
+        // 获取 session 消息
+        const messages = await this.client.session.messages({
+          path: { id: agent.session_id },
+          query: { limit: 3 }
+        });
+
+        const msgData = messages.data || [];
+        const currentCount = msgData.length;
+        const lastMsg = msgData[msgData.length - 1];
+
+        // 检查是否有新消息
+        const hasNewMessages = agent.last_message_count === undefined || currentCount > agent.last_message_count;
+        const lastMsgRole = lastMsg?.info?.role || lastMsg?.role || 'unknown';
+        const lastMsgSummary = this.extractSummaryFromMessages(msgData).substring(0, 100);
+
+        if (hasNewMessages) {
+          this.logger.info(`[HealthCheck] Agent ${agent.agent_id} (node: ${agent.node_id}) is active`, {
+            sessionId: agent.session_id,
+            messages: currentCount,
+            lastRole: lastMsgRole,
+            lastMessage: lastMsgSummary,
+            model: agent.model_info
+          });
+        } else {
+          this.logger.info(`[HealthCheck] Agent ${agent.agent_id} (node: ${agent.node_id}) no new messages`, {
+            sessionId: agent.session_id,
+            messages: currentCount,
+            elapsed: Date.now() - (agent.last_check_at || agent.started_at),
+            model: agent.model_info
+          });
+        }
+
+        // 更新状态
+        agent.last_message_count = currentCount;
+        agent.last_check_at = Date.now();
+
+      } catch (error) {
+        this.logger.warn(`[HealthCheck] Failed to check agent ${agent.agent_id}`, {
+          sessionId: agent.session_id,
+          error: (error as Error).message
+        });
+      }
+    }
+  }
 
   async spawnAgent(node: WorkflowNode, context: Record<string, any>): Promise<string> {
     // Agent 降级：如果指定 agent 不存在，回退到 default
@@ -46,7 +168,13 @@ export class AgentOrchestrator {
       agentId = 'default';
     }
 
-    this.logger.info(`Spawning agent for node: ${node.id}`, { nodeId: node.id, agent: agentId });
+    // 获取模型信息
+    const modelInfo = this.getAgentModelInfo(agentId);
+    this.logger.info(`Spawning agent for node: ${node.id}`, { 
+      nodeId: node.id, 
+      agent: agentId,
+      model: modelInfo 
+    });
 
     try {
       // Create session via client.session.create
@@ -68,7 +196,8 @@ export class AgentOrchestrator {
         node_id: node.id,
         agent_id: agentId,
         status: 'running',
-        started_at: Date.now()
+        started_at: Date.now(),
+        model_info: modelInfo
       };
 
       this.agents.set(sessionId, agentState);

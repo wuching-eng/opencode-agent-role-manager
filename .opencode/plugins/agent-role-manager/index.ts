@@ -298,6 +298,10 @@ export const AgentRolePlugin = async (ctx: any) => {
   console.log('Plugin Ready!');
   console.log();
 
+  // 启动健康监控轮询
+  agentOrchestrator.startHealthMonitor(10000);
+  logger.info('Health monitor started (10s interval)');
+
   logger.info('Plugin v2.0 initialization complete');
 
   // 返回钩子
