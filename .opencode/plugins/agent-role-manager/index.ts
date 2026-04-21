@@ -44,6 +44,9 @@ import { createPromptInjector } from './src/prompts/prompt-injector';
 // Utils
 import { createLogger } from './src/logger';
 
+// UI Layer
+import { CompositeProgressReporter, TUIProgressReporter, LogProgressReporter } from './src/ui';
+
 // Workflow Layer
 import {
   createWorkflowLoader,
@@ -151,8 +154,15 @@ export const AgentRolePlugin = async (ctx: any) => {
   const workflowPersistence = createWorkflowPersistence(logger, join(directory, '.opencode', 'workflow-state'));
   const workflowVisualizer = createWorkflowVisualizer();
   const workflowEngine = new WorkflowEngine(logger);
-  const agentOrchestrator = createAgentOrchestrator(client, logger, agentRegistry);
-  const workflowExecutor = createWorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger);
+  
+  // UI 层 - 进度报告器
+  const tuiReporter = new TUIProgressReporter(client);
+  const logReporter = new LogProgressReporter(logger, client);
+  const progressReporter = new CompositeProgressReporter([tuiReporter, logReporter]);
+  console.log('   ✓ UI Progress Reporter initialized (TUI Toast + Log)');
+  
+  const agentOrchestrator = createAgentOrchestrator(client, logger, agentRegistry, progressReporter);
+  const workflowExecutor = createWorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger, progressReporter);
   console.log('   ✓ Workflow layer initialized');
   console.log('   Components: WorkflowEngine, WorkflowLoader, WorkflowPersistence, WorkflowVisualizer, AgentOrchestrator, WorkflowExecutor');
   console.log();

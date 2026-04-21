@@ -21,6 +21,7 @@ import { WorkflowPersistence } from './workflow-persistence';
 import { AgentOrchestrator } from './agent-orchestrator';
 import { Logger } from '../logger';
 import { existsSync } from 'fs';
+import { IProgressReporter } from '../ui/progress-reporter';
 
 export class WorkflowExecutor {
   // TODO: 未来支持异步执行时恢复使用
@@ -30,7 +31,8 @@ export class WorkflowExecutor {
     private workflowEngine: WorkflowEngine,
     private workflowPersistence: WorkflowPersistence,
     private agentOrchestrator: AgentOrchestrator,
-    private logger: Logger
+    private logger: Logger,
+    private progressReporter?: IProgressReporter
   ) {}
 
   /**
@@ -244,11 +246,38 @@ export class WorkflowExecutor {
             : 'N/A'
         }))
       });
+
+      // 报告工作流完成到 UI
+      if (this.progressReporter) {
+        await this.progressReporter.reportWorkflowProgress({
+          instanceId: state.instanceId,
+          workflowId: workflow.id,
+          workflowName: (workflow as any).name,
+          status: 'completed',
+          completedNodes,
+          totalNodes,
+          failedNodes,
+          duration
+        });
+      }
       
     } catch (error) {
       this.logger.error('Workflow execution failed', { instanceId, error: (error as Error).message });
       state.status = 'failed' as WorkflowStatus;
       await this.workflowPersistence.save(state);
+
+      // 报告工作流失败到 UI
+      if (this.progressReporter) {
+        await this.progressReporter.reportWorkflowProgress({
+          instanceId: state.instanceId,
+          workflowId: workflow.id,
+          workflowName: (workflow as any).name,
+          status: 'failed',
+          completedNodes: state.nodeStatuses.filter(ns => ns.status === 'completed').length,
+          totalNodes: executionOrder.length,
+          failedNodes: state.nodeStatuses.filter(ns => ns.status === 'failed').length
+        });
+      }
       throw error;
     }
     /*
@@ -294,6 +323,20 @@ export class WorkflowExecutor {
     nodeStatus.status = 'running' as any;
     nodeStatus.startedAt = new Date().toISOString();
     await this.workflowPersistence.save(state);
+
+    // 报告工作流进度到 UI
+    if (this.progressReporter) {
+      await this.progressReporter.reportWorkflowProgress({
+        instanceId: state.instanceId,
+        workflowId: workflow.id,
+        workflowName: (workflow as any).name,
+        status: 'running',
+        currentNode: nodeId,
+        completedNodes: state.nodeStatuses.filter(ns => ns.status === 'completed').length,
+        totalNodes: workflow.nodes.length,
+        failedNodes: state.nodeStatuses.filter(ns => ns.status === 'failed').length
+      });
+    }
 
     // 准备上下文（注入当前节点的重试次数，供循环反馈场景使用）
     const loopIterations = (state as any).context?._loopIterations || {};
@@ -359,6 +402,39 @@ export class WorkflowExecutor {
           ? new Date(nodeStatus.completedAt).getTime() - new Date(nodeStatus.startedAt).getTime()
           : 0
       });
+
+      // 报告节点完成到 UI
+      if (this.progressReporter) {
+        const completed = state.nodeStatuses.filter(ns => ns.status === 'completed').length;
+        const total = workflow.nodes.length;
+        const batchManifestPath = state.context?.output_dir ? `${state.context.output_dir}/batch-manifest.json` : null;
+        let batchProgress = undefined;
+        if (batchManifestPath && existsSync(batchManifestPath)) {
+          try {
+            const { readFileSync } = require('fs');
+            const manifest = JSON.parse(readFileSync(batchManifestPath, 'utf-8'));
+            if (manifest.total_batches) {
+              batchProgress = {
+                currentBatch: manifest.current_batch,
+                totalBatches: manifest.total_batches,
+                batchSize: manifest.batch_size
+              };
+            }
+          } catch { /* ignore */ }
+        }
+        await this.progressReporter.reportWorkflowProgress({
+          instanceId: state.instanceId,
+          workflowId: workflow.id,
+          workflowName: (workflow as any).name,
+          status: 'running',
+          currentNode: nodeId,
+          completedNodes: completed,
+          totalNodes: total,
+          failedNodes: state.nodeStatuses.filter(ns => ns.status === 'failed').length,
+          batchProgress,
+          loopProgress: state.context?._loopIterations
+        });
+      }
       
       return result;
     } catch (error) {
@@ -373,6 +449,14 @@ export class WorkflowExecutor {
       nodeStatus.error = (error as Error).message;
       nodeStatus.completedAt = new Date().toISOString();
       await this.workflowPersistence.save(state);
+
+      // 报告节点失败到 UI
+      if (this.progressReporter) {
+        await this.progressReporter.reportMessage('error', `Node ${nodeId} failed: ${(error as Error).message}`, {
+          instanceId: state.instanceId,
+          workflowId: workflow.id
+        });
+      }
       
       throw error;
     }
@@ -530,7 +614,8 @@ export function createWorkflowExecutor(
   workflowEngine: WorkflowEngine,
   workflowPersistence: WorkflowPersistence,
   agentOrchestrator: AgentOrchestrator,
-  logger: Logger
+  logger: Logger,
+  progressReporter?: any
 ): WorkflowExecutor {
-  return new WorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger);
+  return new WorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger, progressReporter);
 }

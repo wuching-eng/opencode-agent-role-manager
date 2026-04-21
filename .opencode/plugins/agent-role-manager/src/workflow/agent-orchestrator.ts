@@ -7,6 +7,7 @@
 import { Logger } from '../logger';
 import { WorkflowNode } from '../types';
 import { AgentRegistry } from '../agent-registry';
+import { IProgressReporter } from '../ui/progress-reporter';
 
 export interface AgentState {
   session_id: string;
@@ -40,7 +41,8 @@ export class AgentOrchestrator {
   constructor(
     private client: any,
     private logger: Logger,
-    private agentRegistry?: AgentRegistry
+    private agentRegistry?: AgentRegistry,
+    private progressReporter?: IProgressReporter
   ) {
     // 加载 opencode.json 中的模型配置
     this.loadModelConfig();
@@ -476,6 +478,18 @@ export class AgentOrchestrator {
     agent.completed_at = Date.now();
 
     this.logger.info(`Agent completed: ${sessionId}`, { sessionId, output });
+
+    // 报告到 UI
+    if (this.progressReporter) {
+      this.progressReporter.reportAgentStatus({
+        sessionId,
+        nodeId: agent.node_id,
+        agentId: agent.agent_id,
+        status: 'completed',
+        model: agent.model_info,
+        duration: agent.completed_at - agent.started_at
+      }).catch(() => {});
+    }
   }
 
   private extractResponseText(response: any): string | null {
@@ -540,6 +554,18 @@ export class AgentOrchestrator {
     agent.completed_at = Date.now();
 
     this.logger.error(`Agent failed: ${sessionId}`, { sessionId, error });
+
+    // 报告到 UI
+    if (this.progressReporter) {
+      this.progressReporter.reportAgentStatus({
+        sessionId,
+        nodeId: agent.node_id,
+        agentId: agent.agent_id,
+        status: 'failed',
+        model: agent.model_info,
+        duration: agent.completed_at - agent.started_at
+      }).catch(() => {});
+    }
   }
 
   /**
@@ -588,6 +614,6 @@ export class AgentOrchestrator {
   }
 }
 
-export function createAgentOrchestrator(client: any, logger: Logger, agentRegistry?: AgentRegistry): AgentOrchestrator {
-  return new AgentOrchestrator(client, logger, agentRegistry);
+export function createAgentOrchestrator(client: any, logger: Logger, agentRegistry?: AgentRegistry, progressReporter?: any): AgentOrchestrator {
+  return new AgentOrchestrator(client, logger, agentRegistry, progressReporter);
 }
