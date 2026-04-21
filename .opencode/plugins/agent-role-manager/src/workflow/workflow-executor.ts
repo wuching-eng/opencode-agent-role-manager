@@ -48,25 +48,25 @@ export class WorkflowExecutor {
     
     // 初始化状态
     let state = await this.workflowPersistence.load(instanceId);
+    
     if (!state) {
       state = this.workflowEngine.initializeState(workflow, instanceId);
       if (context) {
-        (state as any).context = context;
+        (state as any).context = JSON.parse(JSON.stringify(context));
       }
     }
 
-    /* 
-     * TODO: 异步执行模式 - 取消注释以支持后台执行
-     * 
-     * // 检查是否已经在运行
-     * if (this.activeExecutions.has(instanceId)) {
-     *   this.logger.warn('Workflow already running', { instanceId });
-     *   return;
-     * }
-     * 
-     * const abortController = new AbortController();
-     * this.activeExecutions.set(instanceId, abortController);
-     */
+    // 修复 context 可能为字符串的问题（从 persistence load 回来或被错误传入时）
+    if (typeof state.context === 'string') {
+      try {
+        state.context = JSON.parse(state.context);
+      } catch {
+        state.context = {};
+      }
+    }
+    if (!state.context || typeof state.context !== 'object') {
+      state.context = {};
+    }
 
     try {
       state.status = 'running' as WorkflowStatus;
@@ -77,7 +77,6 @@ export class WorkflowExecutor {
       this.logger.info('Execution order computed', { instanceId, order: executionOrder });
 
       // 初始化循环迭代计数器
-      if (!state.context) state.context = {};
       if (!state.context._loopIterations) state.context._loopIterations = {};
 
       // 按顺序执行每个节点（支持循环回退）
@@ -115,10 +114,20 @@ export class WorkflowExecutor {
           
           if (shouldRetry) {
             const iterKey = `${nodeId}`;
+            this.logger.debug('Loop retry check', {
+              iterKey,
+              currentIter: state.context._loopIterations[iterKey] || 0,
+              maxIter: loopConfig.maxIterations || 1
+            });
             const currentIter = (state.context._loopIterations[iterKey] || 0) + 1;
             const maxIter = loopConfig.maxIterations || 1;
             
             if (currentIter <= maxIter) {
+              this.logger.debug('Setting loop iteration', {
+                iterKey,
+                currentIter,
+                isExtensible: Object.isExtensible(state.context._loopIterations)
+              });
               state.context._loopIterations[iterKey] = currentIter;
               this.logger.info(`Loop retry triggered for ${nodeId}`, { 
                 instanceId, 
@@ -169,6 +178,11 @@ export class WorkflowExecutor {
         const updatedState = await this.workflowPersistence.load(instanceId);
         if (updatedState) {
           state = updatedState;
+          // 修复 context 可能为字符串的问题
+          if (typeof state.context === 'string') {
+            try { state.context = JSON.parse(state.context); } catch { state.context = {}; }
+          }
+          if (!state.context || typeof state.context !== 'object') state.context = {};
           if (!state.context._loopIterations) state.context._loopIterations = {};
         }
       }
