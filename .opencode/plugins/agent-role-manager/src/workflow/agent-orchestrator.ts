@@ -51,6 +51,8 @@ export class AgentOrchestrator {
   /**
    * 从 opencode.json 加载 agent 模型配置
    */
+  private globalModel: string = 'opencode/minimax-m2.5-free';
+
   private loadModelConfig(): void {
     try {
       const { readFileSync } = require('fs');
@@ -59,6 +61,9 @@ export class AgentOrchestrator {
       const configPath = join(process.cwd(), 'opencode.json');
       if (existsSync(configPath)) {
         const config = JSON.parse(readFileSync(configPath, 'utf-8'));
+        if (config.model) {
+          this.globalModel = config.model;
+        }
         if (config.agent) {
           for (const [agentId, agentConf] of Object.entries(config.agent)) {
             if (typeof agentConf === 'object' && (agentConf as any).model) {
@@ -76,7 +81,7 @@ export class AgentOrchestrator {
    * 获取 Agent 的模型信息
    */
   getAgentModelInfo(agentId: string): string {
-    return this.modelConfig[agentId] || 'default (opencode/minimax-m2.5-free)';
+    return this.modelConfig[agentId] || `default (${this.globalModel})`;
   }
 
   /**

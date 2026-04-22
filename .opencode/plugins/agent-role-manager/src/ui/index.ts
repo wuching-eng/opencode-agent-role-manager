@@ -8,12 +8,12 @@
  * 3. 可通过 CompositeProgressReporter 组合多个后端
  */
 
-export {
+export { CompositeProgressReporter, NoopProgressReporter } from './progress-reporter';
+
+export type {
   IProgressReporter,
   AgentProgressInfo,
-  WorkflowProgressInfo,
-  CompositeProgressReporter,
-  NoopProgressReporter
+  WorkflowProgressInfo
 } from './progress-reporter';
 
 export { TUIProgressReporter } from './tui-reporter';

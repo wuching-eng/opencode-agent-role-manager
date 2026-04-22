@@ -158,6 +158,13 @@ export class WorkflowEngine {
   initializeState(workflow: WorkflowDefinition, instanceId: string): WorkflowState {
     this.logger.debug('Initializing workflow state', { instanceId, nodeCount: workflow.nodes.length });
 
+    this.logger.debug('Workflow object frozen check', { 
+      isFrozen: Object.isFrozen(workflow),
+      isExtensible: Object.isExtensible(workflow),
+      hasLoops: !!workflow.loops,
+      loopsType: workflow.loops ? typeof workflow.loops : 'undefined'
+    });
+
     const nodeStatuses: NodeStatus[] = workflow.nodes.map(node => ({
       nodeId: node.id,
       status: 'pending' as NodeStatusType,
@@ -172,7 +179,8 @@ export class WorkflowEngine {
       workflowId: workflow.id,
       status: 'pending' as WorkflowStatus,
       nodes: workflow.nodes,
-      nodeStatuses
+      nodeStatuses,
+      context: {}
     };
 
     this.logger.info('Workflow state initialized', { instanceId, nodeCount: workflow.nodes.length });

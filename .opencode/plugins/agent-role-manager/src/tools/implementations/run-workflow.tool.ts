@@ -37,10 +37,10 @@ export class RunWorkflowTool extends BaseTool {
 
   async execute(args: any, context: ToolContext): Promise<string> {
     // 支持多种参数命名方式
-    const workflowId = args.workflow_id || args.workflowId || args.id;
-    let ctx = args.context || {};
+    const workflowId = args.workflow_id || args.workflowId || args.id || args.name;
+    let ctx = args.context || args.variables || {};
     
-    // OpenCode 可能将 context 作为 JSON 字符串传递，需要解析
+    // OpenCode 可能将 context/variables 作为 JSON 字符串传递，需要解析
     if (typeof ctx === 'string') {
       try {
         ctx = JSON.parse(ctx);
