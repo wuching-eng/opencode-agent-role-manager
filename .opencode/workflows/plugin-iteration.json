@@ -1,0 +1,43 @@
+{
+  "id": "plugin-iteration",
+  "name": "插件迭代开发工作流",
+  "description": "迭代式插件开发：coder分析架构并实现代码+测试，tester验证，不通过则循环修改直到通过",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "analyze",
+      "agent": "plugin-coder",
+      "action": "analyze_requirement",
+      "description": "分析需求并检查现有架构：\n1. 使用read、glob工具检查当前项目结构和现有代码\n2. 查阅OpenCode文档了解扩展架构要求\n3. 检查现有基础组件和分层架构（Core/Agents/Tools/Prompts/Workflow/UI）\n4. 分析需求并制定实现方案\n5. 输出分析报告，包含：现有架构分析、实现方案、涉及的文件列表"
+    },
+    {
+      "id": "implement",
+      "agent": "plugin-coder",
+      "action": "implement_code",
+      "dependencies": ["analyze"],
+      "description": "根据方案实现代码和测试：\n1. 实现功能代码，必须符合现有分层架构\n2. 代码必须具有良好的可扩展性\n3. 遵循现有代码风格和命名规范\n4. 为编写的代码编写完整的单元测试（保存在tests/unit/下）\n5. 为编写的代码编写UT测试\n6. 确保代码通过TypeScript编译检查\n7. 输出实现摘要，包含修改的文件列表和测试文件位置"
+    },
+    {
+      "id": "test",
+      "agent": "plugin-tester",
+      "action": "run_tests",
+      "dependencies": ["implement"],
+      "description": "运行测试验证：\n1. 检查test文件夹下的测试指导文档（README.md、vitest.config.ts等）\n2. 运行修改相关的功能测试\n3. 运行回归测试（tests/unit/regression.test.ts）确保没有破坏现有功能\n4. 运行单元测试（tests/unit/下所有.test.ts文件）\n5. 收集所有测试结果和错误信息"
+    },
+    {
+      "id": "review_gate",
+      "agent": "plugin-tester",
+      "action": "check_results",
+      "dependencies": ["test"],
+      "description": "检查测试结果并输出判定：\n1. 如果所有测试通过，严格回复 `STATUS: PASS`（全大写，不要其他内容）\n2. 如果有任何测试失败，严格回复 `STATUS: FAIL` 并在下一行开始列出具体失败原因\n3. 失败原因格式：`FAIL: [测试文件]: [具体错误信息]`"
+    }
+  ],
+  "loops": [
+    {
+      "gateNode": "review_gate",
+      "resetNodes": ["implement"],
+      "maxIterations": 5,
+      "failureKeywords": ["STATUS: FAIL", "FAIL", "failed", "error", "测试失败"]
+    }
+  ]
+}
