@@ -38,7 +38,23 @@ export class ResumeWorkflowTool extends BaseTool {
       state.resumedAt = new Date().toISOString();
       state.resumeCount = (state.resumeCount || 0) + 1;
       
+      // 重置被中断的 running 节点为 pending，以便重新执行
+      let resetCount = 0;
+      for (const ns of state.nodeStatuses) {
+        if (ns.status === 'running') {
+          ns.status = 'pending' as any;
+          ns.startedAt = null;
+          resetCount++;
+        }
+      }
+      
       await this.workflowPersistence.save(state);
+      
+      this.logger.info('Workflow resumed', { 
+        instanceId: args.instance_id, 
+        resumeCount: state.resumeCount,
+        resetNodes: resetCount 
+      });
       
       const completedNodes = state.nodeStatuses.filter(ns => ns.status === 'completed').length;
       const pendingNodes = state.nodeStatuses.filter(ns => ns.status === 'pending').length;
