@@ -100,6 +100,31 @@ export class WorkflowPersistence {
     await fs.rename(sourcePath, archivePath);
     this.logger.debug('Workflow archived', { instanceId });
   }
+
+  /**
+   * 检查工作流是否可以恢复
+   */
+  async canResume(instanceId: string): Promise<{ canResume: boolean; state?: WorkflowState; reason?: string }> {
+    const state = await this.load(instanceId);
+    if (!state) {
+      return { canResume: false, reason: 'State file not found' };
+    }
+    
+    if (state.status === 'completed') {
+      return { canResume: false, reason: 'Workflow already completed', state };
+    }
+    
+    if (state.status === 'failed') {
+      return { canResume: true, state }; // 允许从失败状态重试
+    }
+    
+    const hasPendingNodes = state.nodeStatuses.some(ns => ns.status === 'pending' || ns.status === 'failed');
+    if (!hasPendingNodes) {
+      return { canResume: false, reason: 'No pending or failed nodes to resume', state };
+    }
+    
+    return { canResume: true, state };
+  }
 }
 
 export function createWorkflowPersistence(logger: Logger, stateDir: string): WorkflowPersistence {

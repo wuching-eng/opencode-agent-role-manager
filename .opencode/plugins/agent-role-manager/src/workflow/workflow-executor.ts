@@ -26,6 +26,7 @@ import { IProgressReporter } from '../ui/progress-reporter';
 export class WorkflowExecutor {
   // TODO: 未来支持异步执行时恢复使用
   // private activeExecutions: Map<string, AbortController> = new Map();
+  private heartbeatTimers: Map<string, ReturnType<typeof setInterval>> = new Map();
 
   constructor(
     private workflowEngine: WorkflowEngine,
@@ -74,6 +75,9 @@ export class WorkflowExecutor {
     try {
       state.status = 'running' as WorkflowStatus;
       await this.workflowPersistence.save(state);
+
+      // 启动心跳定时保存（每30秒）
+      this.startHeartbeat(instanceId);
 
       // 获取拓扑排序的执行顺序
       const executionOrder = this.workflowEngine.getExecutionOrder(workflow);
@@ -212,6 +216,9 @@ export class WorkflowExecutor {
         }
       }
 
+      // 停止心跳定时保存
+      this.stopHeartbeat(instanceId);
+
       // 标记工作流完成
       state.status = 'completed' as WorkflowStatus;
       (state as any).completedAt = new Date().toISOString();
@@ -253,6 +260,7 @@ export class WorkflowExecutor {
           instanceId: state.instanceId,
           workflowId: workflow.id,
           workflowName: (workflow as any).name,
+          title: `Workflow ${(workflow as any).name || workflow.id} Completed`,
           status: 'completed',
           completedNodes,
           totalNodes,
@@ -272,6 +280,7 @@ export class WorkflowExecutor {
           instanceId: state.instanceId,
           workflowId: workflow.id,
           workflowName: (workflow as any).name,
+          title: `Workflow ${(workflow as any).name || workflow.id} Failed`,
           status: 'failed',
           completedNodes: state.nodeStatuses.filter(ns => ns.status === 'completed').length,
           totalNodes: executionOrder.length,
@@ -279,13 +288,10 @@ export class WorkflowExecutor {
         });
       }
       throw error;
+    } finally {
+      // 确保心跳停止
+      this.stopHeartbeat(instanceId);
     }
-    /*
-     * TODO: 异步执行模式 - 取消注释
-     * finally {
-     *   this.activeExecutions.delete(instanceId);
-     * }
-     */
   }
 
   /**
@@ -330,6 +336,7 @@ export class WorkflowExecutor {
         instanceId: state.instanceId,
         workflowId: workflow.id,
         workflowName: (workflow as any).name,
+        title: `Workflow Running`,
         status: 'running',
         currentNode: nodeId,
         completedNodes: state.nodeStatuses.filter(ns => ns.status === 'completed').length,
@@ -426,6 +433,7 @@ export class WorkflowExecutor {
           instanceId: state.instanceId,
           workflowId: workflow.id,
           workflowName: (workflow as any).name,
+          title: `Node ${nodeId} Completed`,
           status: 'running',
           currentNode: nodeId,
           completedNodes: completed,
@@ -433,6 +441,19 @@ export class WorkflowExecutor {
           failedNodes: state.nodeStatuses.filter(ns => ns.status === 'failed').length,
           batchProgress,
           loopProgress: state.context?._loopIterations
+        });
+
+        // 报告 Agent 状态
+        await this.progressReporter.reportAgentStatus({
+          sessionId,
+          nodeId,
+          agentId: node.agent,
+          status: 'completed',
+          title: `Agent ${node.agent}`,
+          model: this.agentOrchestrator.getAgentModelInfo(node.agent),
+          duration: nodeStatus.completedAt && nodeStatus.startedAt 
+            ? new Date(nodeStatus.completedAt).getTime() - new Date(nodeStatus.startedAt).getTime()
+            : 0
         });
       }
       
@@ -603,6 +624,42 @@ export class WorkflowExecutor {
     
     // 当前同步模式：通过检查状态文件判断是否运行
     return false; // 同步执行完成后立即返回
+  }
+
+  /**
+   * 启动心跳定时保存（每30秒）
+   * 用于防止长时间任务意外中断时丢失进度
+   */
+  private startHeartbeat(instanceId: string): void {
+    // 先停止已有定时器
+    this.stopHeartbeat(instanceId);
+    
+    const timer = setInterval(async () => {
+      try {
+        const currentState = await this.workflowPersistence.load(instanceId);
+        if (currentState && currentState.status === 'running') {
+          await this.workflowPersistence.save(currentState);
+          this.logger.debug('Heartbeat save', { instanceId });
+        }
+      } catch (error) {
+        this.logger.warn('Heartbeat save failed', { instanceId, error: (error as Error).message });
+      }
+    }, 30000);
+    
+    this.heartbeatTimers.set(instanceId, timer);
+    this.logger.info('Heartbeat started', { instanceId, intervalSec: 30 });
+  }
+
+  /**
+   * 停止心跳定时保存
+   */
+  private stopHeartbeat(instanceId: string): void {
+    const timer = this.heartbeatTimers.get(instanceId);
+    if (timer) {
+      clearInterval(timer);
+      this.heartbeatTimers.delete(instanceId);
+      this.logger.info('Heartbeat stopped', { instanceId });
+    }
   }
 
 }

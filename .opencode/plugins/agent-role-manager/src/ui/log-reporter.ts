@@ -14,7 +14,8 @@ export class LogProgressReporter implements IProgressReporter {
 
   async reportAgentStatus(info: AgentProgressInfo): Promise<void> {
     const emoji = info.status === 'completed' ? '✅' : info.status === 'failed' ? '❌' : '🔄';
-    this.logger.info(`${emoji} [UI] Agent ${info.agentId} (${info.nodeId}) ${info.status}`, {
+    const title = info.title || `Agent ${info.agentId}`;
+    this.logger.info(`${emoji} [UI] ${title} (${info.nodeId}) ${info.status}`, {
       sessionId: info.sessionId,
       model: info.model,
       duration: info.duration,
@@ -41,12 +42,14 @@ export class LogProgressReporter implements IProgressReporter {
   async reportWorkflowProgress(info: WorkflowProgressInfo): Promise<void> {
     const pct = Math.round((info.completedNodes / info.totalNodes) * 100);
     const bar = '█'.repeat(Math.round(pct / 5)) + '░'.repeat(20 - Math.round(pct / 5));
+    const title = info.title || info.workflowId;
     
-    this.logger.info(`📊 [UI] Workflow ${info.workflowId}: [${bar}] ${pct}% (${info.completedNodes}/${info.totalNodes})`, {
+    this.logger.info(`📊 [UI] ${title}: [${bar}] ${pct}% (${info.completedNodes}/${info.totalNodes})`, {
       instanceId: info.instanceId,
       status: info.status,
       currentNode: info.currentNode,
-      batchProgress: info.batchProgress
+      batchProgress: info.batchProgress,
+      loopProgress: info.loopProgress
     });
 
     if (this.client?.app?.log && (info.status === 'completed' || info.status === 'failed')) {

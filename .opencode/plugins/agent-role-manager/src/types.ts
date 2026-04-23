@@ -146,4 +146,8 @@ export interface WorkflowState {
   context?: Record<string, any>;
   startedAt?: string;
   completedAt?: string;
+  // 恢复相关字段
+  resumedAt?: string;        // 上次恢复时间
+  resumeCount?: number;      // 恢复次数
+  lastSavedAt?: string;      // 上次保存时间
 }

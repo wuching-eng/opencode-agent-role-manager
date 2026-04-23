@@ -36,9 +36,24 @@ export class RunWorkflowTool extends BaseTool {
   }
 
   async execute(args: any, context: ToolContext): Promise<string> {
+    // 参数可能被嵌套在不同层级，尝试多种方式提取
+    const params = args.parameters || args.params || args;
+    
     // 支持多种参数命名方式
-    const workflowId = args.workflow_id || args.workflowId || args.id || args.name;
-    let ctx = args.context || args.variables || {};
+    const workflowId = params.workflow_id || params.workflowId || params.id || params.name;
+    let ctx = params.context || params.variables || {};
+    
+    // OpenCode 可能将整个参数作为 JSON 字符串传递，需要解析
+    if (typeof args === 'string') {
+      try {
+        const parsed = JSON.parse(args);
+        if (parsed.workflow_id || parsed.workflowId || parsed.id || parsed.name) {
+          return this.execute(parsed, context);
+        }
+      } catch {
+        // ignore
+      }
+    }
     
     // OpenCode 可能将 context/variables 作为 JSON 字符串传递，需要解析
     if (typeof ctx === 'string') {

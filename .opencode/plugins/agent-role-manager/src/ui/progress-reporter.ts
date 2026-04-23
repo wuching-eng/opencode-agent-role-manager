@@ -13,6 +13,7 @@ export interface AgentProgressInfo {
   nodeId: string;
   agentId: string;
   status: 'running' | 'completed' | 'failed' | 'interrupted';
+  title?: string;
   model?: string;
   duration?: number;
   messageCount?: number;
@@ -24,6 +25,7 @@ export interface WorkflowProgressInfo {
   workflowId: string;
   workflowName?: string;
   status: 'pending' | 'running' | 'completed' | 'failed' | 'paused';
+  title?: string;
   currentNode?: string;
   completedNodes: number;
   totalNodes: number;

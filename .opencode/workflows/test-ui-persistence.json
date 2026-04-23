@@ -1,0 +1,20 @@
+{
+  "id": "test-ui-persistence",
+  "name": "测试UI和持久化",
+  "description": "简单的工作流用于验证TUI Toast显示和断点续传功能",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "step1",
+      "agent": "default",
+      "action": "test",
+      "description": "第一步：验证进度显示"
+    },
+    {
+      "id": "step2",
+      "agent": "default",
+      "action": "test",
+      "description": "第二步：验证断点续传"
+    }
+  ]
+}

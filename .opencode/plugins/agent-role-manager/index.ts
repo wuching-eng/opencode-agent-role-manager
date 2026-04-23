@@ -156,10 +156,26 @@ export const AgentRolePlugin = async (ctx: any) => {
   const workflowEngine = new WorkflowEngine(logger);
   
   // UI 层 - 进度报告器
-  const tuiReporter = new TUIProgressReporter(client);
+  const hasTui = !!(client?.tui?.showToast);
+  console.log('   TUI showToast available:', hasTui);
+  
+  const reporters: any[] = [];
+  
+  // 日志 reporter 始终启用
   const logReporter = new LogProgressReporter(logger, client);
-  const progressReporter = new CompositeProgressReporter([tuiReporter, logReporter]);
-  console.log('   ✓ UI Progress Reporter initialized (TUI Toast + Log)');
+  reporters.push(logReporter);
+  
+  // TUI reporter 仅在可用时启用
+  if (hasTui) {
+    const tuiReporter = new TUIProgressReporter(client);
+    reporters.push(tuiReporter);
+    console.log('   ✓ TUI Progress Reporter registered');
+  } else {
+    console.log('   ⚠ TUI unavailable, using Log reporter only');
+  }
+  
+  const progressReporter = new CompositeProgressReporter(reporters);
+  console.log('   ✓ UI Progress Reporter initialized');
   
   const agentOrchestrator = createAgentOrchestrator(client, logger, agentRegistry, progressReporter);
   const workflowExecutor = createWorkflowExecutor(workflowEngine, workflowPersistence, agentOrchestrator, logger, progressReporter);
