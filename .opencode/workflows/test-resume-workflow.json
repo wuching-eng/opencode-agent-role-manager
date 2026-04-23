@@ -1,0 +1,26 @@
+{
+  "id": "test-resume-workflow",
+  "name": "测试断点续传工作流",
+  "description": "用于测试工作流恢复功能的3步骤工作流",
+  "version": "1.0",
+  "nodes": [
+    {
+      "id": "step1-setup",
+      "agent": "default",
+      "action": "setup_environment",
+      "description": "步骤1：设置环境，创建必要的目录和文件"
+    },
+    {
+      "id": "step2-process",
+      "agent": "default",
+      "action": "process_data",
+      "description": "步骤2：处理数据，模拟长时间任务"
+    },
+    {
+      "id": "step3-cleanup",
+      "agent": "default",
+      "action": "cleanup",
+      "description": "步骤3：清理和输出最终结果"
+    }
+  ]
+}
